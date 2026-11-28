@@ -2554,7 +2554,8 @@ a {
 .homepage-campaign-banner__copy strong i:last-child { margin-left:.1em; }
 .homepage-campaign-banner__copy > span { font-size:.72rem; font-weight:800; }
 .homepage-campaign-banner__copy > span b { color:var(--red); }
-.homepage-campaign-banner__copy em { position:absolute; left:20px; bottom:18px; font-style:normal; }
+.homepage-campaign-link { position:absolute; left:20px; bottom:18px; color:var(--text); font-size:.78rem; font-weight:900; letter-spacing:.08em; line-height:1; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; text-transform:uppercase; }
+.homepage-campaign-link span { color:var(--red); text-decoration:none; }
 @media (min-width:760px) {
   .intro-with-match { grid-template-columns:minmax(0,1fr) minmax(320px,420px); gap:48px; }
   .intro-with-match .next-match-banner__inner { min-height:0; padding:18px 20px 16px; }
@@ -2566,7 +2567,7 @@ a {
   .homepage-campaign-banner { height:182px; }
   .homepage-campaign-banner__shirt--home { width:72%; height:76%; right:-20%; top:17%; }
     .homepage-campaign-banner__copy { max-width:74%; padding:14px 15px 63px; gap:5px; }
-    .homepage-campaign-banner__copy em { left:15px; bottom:13px; }
+    .homepage-campaign-link { left:15px; bottom:13px; font-size:.7rem; }
   .homepage-campaign-banner__copy strong { max-width:210px; font-size:clamp(1.9rem,9vw,2.6rem); line-height:.92; white-space:normal; }
 }
 
