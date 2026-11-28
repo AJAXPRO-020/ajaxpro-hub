@@ -29,6 +29,7 @@ for(const target of catalog){
       fixed.choose(duel.left===target||duel.right===target?target:duel.left);
     }
     assert.equal(fixed.state.champion,target,`always-selected shirt lost: ${target}/${seed}`);
+    assert.equal(fixed.progress().ratio,1);
   }
 }
 
