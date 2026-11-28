@@ -11,6 +11,7 @@ if (homepageCampaign && nextMatchBanner) {
   nextMatchBanner.hidden = campaignActive;
   if (campaignActive) nextMatchBanner.removeAttribute("aria-live");
 }
+homepageCampaign?.addEventListener("click", () => { window.fetch("/api/shirt-battle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: "homepage_click", path: "/" }), keepalive: true }).catch(() => {}); });
 
 if (homepageCampaign && campaignShirt) {
   const campaignShirts = [
