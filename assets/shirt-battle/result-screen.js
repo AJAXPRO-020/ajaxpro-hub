@@ -26,10 +26,29 @@
     root.querySelector('#xshare').onclick=()=>location.href='https://x.com/intent/post?text='+encodeURIComponent('My Ajax shirts top 3. What’s yours?')+'&url='+encodeURIComponent(url);
     root.querySelector('#whatsapp').onclick=()=>location.href='https://wa.me/?text='+encodeURIComponent('My Ajax shirts top 3. What’s yours? '+url);
   };
-  copyResultLink=async function(url){try{await navigator.clipboard.writeText(url);root.querySelector('#link').textContent='LINK COPIED'}catch{window.prompt('Copy your result link',url)}};
+  const feedback=async(button,working,done,action)=>{
+    if(!button||button.disabled)return;
+    const original=button.textContent;button.disabled=true;button.textContent=working;
+    try{const result=await action();if(result===false){button.disabled=false;button.textContent=original;return}button.textContent=done;setTimeout(()=>{button.disabled=false;button.textContent=original},1400)}
+    catch(error){button.disabled=false;button.textContent=original;throw error}
+  };
+  const blobDataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)});
+  const openDownload=async(blob,filename)=>{
+    const dataUrl=await blobDataUrl(blob);
+    const anchor=document.createElement('a');anchor.href=dataUrl;anchor.download=filename;anchor.rel='noopener';anchor.target='_blank';document.body.appendChild(anchor);anchor.click();anchor.remove();
+  };
+  copyResultLink=async function(url){const button=root.querySelector('#link');try{await navigator.clipboard.writeText(url);button.textContent='LINK COPIED';setTimeout(()=>{button.textContent='SHARE LINK'},1400)}catch{window.prompt('Copy your result link',url)}};
   remoteShare=async function(list,share){
     const imageUrl=new URL('/api/shirt-battle/share/'+resultToken(list)+'?format=story',location.origin).toString();
-    if(share&&navigator.share){try{await navigator.share({title:'My Ajax shirts top 3',text:'What’s your top 3? Play on AjaxPro.fans',url:resultUrl(list)});return}catch(error){if(error?.name==='AbortError')return}}
-    const anchor=document.createElement('a');anchor.href=imageUrl;anchor.download='ajaxpro-top-three.png';anchor.target='_blank';anchor.click();
+    const button=root.querySelector(share?'#share':'#download');
+    await feedback(button,'PREPARING…',share?'SHARED':'DOWNLOADED',async()=>{
+      const response=await fetch(imageUrl,{cache:'force-cache'});if(!response.ok)throw new Error('Image export failed');
+      const blob=await response.blob();const file=new File([blob],'ajaxpro-shirt-battle-top-3.png',{type:'image/png'});
+      if(share&&navigator.share){
+        if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'My Ajax shirts top 3',text:'What’s your top 3? Play on AjaxPro.fans'});return}catch(error){if(error?.name==='AbortError')return false;}}
+        try{await navigator.share({title:'My Ajax shirts top 3',text:'What’s your top 3? Play on AjaxPro.fans',url:resultUrl(list)});return}catch(error){if(error?.name==='AbortError')return false;}
+      }
+      await openDownload(blob,file.name);
+    });
   };
 })();
