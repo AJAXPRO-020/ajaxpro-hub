@@ -1,5 +1,6 @@
 const nextMatchBanner = document.querySelector("[data-next-match]");
 const homepageCampaign = document.querySelector("[data-homepage-campaign]");
+const campaignShirt = document.querySelector("[data-campaign-shirt]");
 const homepageCampaignConfig = {
   enabled: true,
   expiresAt: "2026-12-12T00:00:00+01:00",
@@ -9,6 +10,27 @@ if (homepageCampaign && nextMatchBanner) {
   homepageCampaign.hidden = !campaignActive;
   nextMatchBanner.hidden = campaignActive;
   if (campaignActive) nextMatchBanner.removeAttribute("aria-live");
+}
+
+if (homepageCampaign && campaignShirt) {
+  const campaignShirts = [
+    "/assets/shirt-battle/hero-1992-home-cutout.png",
+    "/assets/shirt-battle/hero-1992-away-cutout.png",
+    "/assets/shirt-battle/cutouts/AJ-1993-U.png",
+    "/assets/shirt-battle/cutouts/AJ-1999-T.png",
+  ];
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  campaignShirts.slice(1).forEach((src) => { const image = new Image(); image.src = src; });
+  let campaignShirtIndex = 0;
+  window.setInterval(() => {
+    if (homepageCampaign.hidden || reduceMotion.matches) return;
+    campaignShirtIndex = (campaignShirtIndex + 1) % campaignShirts.length;
+    campaignShirt.classList.add("is-changing");
+    window.setTimeout(() => {
+      campaignShirt.src = campaignShirts[campaignShirtIndex];
+      campaignShirt.classList.remove("is-changing");
+    }, 180);
+  }, 2600);
 }
 
 const publicNavigation = document.querySelector("[data-public-navigation]");
