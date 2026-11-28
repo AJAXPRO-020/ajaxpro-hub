@@ -1,4 +1,15 @@
 const nextMatchBanner = document.querySelector("[data-next-match]");
+const homepageCampaign = document.querySelector("[data-homepage-campaign]");
+const homepageCampaignConfig = {
+  enabled: true,
+  expiresAt: "2026-12-12T00:00:00+01:00",
+};
+if (homepageCampaign && nextMatchBanner) {
+  const campaignActive = homepageCampaignConfig.enabled && Date.now() < new Date(homepageCampaignConfig.expiresAt).getTime();
+  homepageCampaign.hidden = !campaignActive;
+  nextMatchBanner.hidden = campaignActive;
+  if (campaignActive) nextMatchBanner.removeAttribute("aria-live");
+}
 
 const publicNavigation = document.querySelector("[data-public-navigation]");
 const publicNavLinks = publicNavigation?.querySelector("[data-public-nav-links]");
@@ -126,7 +137,7 @@ if (homeProgram) {
     .catch(() => { homeProgram.textContent = "Bekijk het actuele programma."; });
 }
 
-if (nextMatchBanner) {
+if (nextMatchBanner && !nextMatchBanner.hidden) {
   const teamsField = nextMatchBanner.querySelector("[data-match-teams]");
   const metaField = nextMatchBanner.querySelector("[data-match-meta]");
   const tvField = nextMatchBanner.querySelector("[data-match-tv]");
