@@ -29,6 +29,7 @@ const bindContentHub = () => {
   });
   const actionIcons = [
     ["a[href*='content-hub-download']", "download"],
+    ["[data-save-content]", "download"],
     ["[data-open-content-preview]", "play"],
     ["a[href*='&edit=']", "pencil"],
     ["form button.danger", "trash"],
@@ -41,6 +42,29 @@ const bindContentHub = () => {
     icon.alt = "";
     icon.setAttribute("aria-hidden", "true");
     action.prepend(icon);
+  }));
+  root.querySelectorAll("[data-save-content]").forEach((button) => button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    const original = button.textContent;
+    try {
+      const response = await fetch(button.dataset.downloadUrl, { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error("CONTENT_HUB_DOWNLOAD_FAILED");
+      const blob = await response.blob();
+      const file = new File([blob], button.dataset.fileName || "ajaxpro-bestand", { type: button.dataset.mimeType || blob.type || "application/octet-stream" });
+      let shared = false;
+      try { shared = typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] }); } catch {}
+      if (shared) {
+        try { await navigator.share({ files: [file] }); return; } catch (error) { if (error?.name === "AbortError") return; }
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch { button.textContent = "Opslaan mislukt"; setTimeout(() => { button.textContent = original; }, 2200); }
+    finally { button.disabled = false; }
   }));
   root.querySelectorAll(".content-post__thumbnail-media").forEach((media) => {
     const thumbnail = media.closest(".content-post__thumbnail");
