@@ -176,7 +176,7 @@ export function mountPngPreviews(root,sharedState={}){
     const publish=document.createElement('button');publish.type='button';publish.className='button secondary socials-publish-action';publish.textContent='Plaats in Discord';publish.disabled=true;button.after(publish);
     const mobile=matchMedia('(max-width: 600px)').matches;
     const save=mobile?document.createElement('button'):null;
-    if(save){save.type='button';save.className='button secondary socials-download';save.textContent="Opslaan in foto's";button.after(save);save.disabled=true}
+    if(save){save.type='button';save.className='button secondary socials-download';save.textContent='Opslaan in fotorol';button.after(save);save.disabled=true}
     if(save){const actions=document.createElement('div');actions.className='socials-png-actions';button.before(actions);actions.append(button,save,publish)}
     const saveHelp=save?document.createElement('p'):null;if(saveHelp){saveHelp.className='socials-png-notice';save.after(saveHelp)}
     let revision=0,exportFrame=null,publishKey='',dirty=true;
@@ -212,7 +212,7 @@ export function mountPngPreviews(root,sharedState={}){
       if(supported){
         try{await navigator.share({files:[file]});saveHelp.textContent='Kies in het deelmenu ‘Bewaar afbeelding’ of een vergelijkbare optie.';return}catch(error){if(error?.name==='AbortError')return}
       }
-      download(blob,name);saveHelp.textContent='PNG gedownload. Open het bestand en bewaar de afbeelding in je foto’s.';
+      download(blob,name);saveHelp.textContent='PNG gedownload. Open het bestand en bewaar de afbeelding in je fotorol.';
     }finally{save.disabled=Boolean(notice.textContent)||!exportFrame}});
     if(!workspace.hidden)void render();
   }
