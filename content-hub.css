@@ -136,6 +136,18 @@
 @media (min-width:601px){.content-post__actions [data-save-content]{grid-column:1 / -1;grid-row:3;display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%}}
 @media (max-width:600px){.content-post__actions [data-save-content]{width:auto;flex:1;order:1;min-width:0;font-size:13px;padding-inline:10px}.content-post__actions [data-save-content] .content-action-icon{display:none}}
 
+/* Mobile action rail: keep both primary text actions readable. */
+@media (max-width:600px){
+  .content-post__actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch;width:100%!important;gap:8px!important}
+  .content-post__actions a[href*="content-hub-download"],.content-post__actions [data-save-content]{grid-column:1 / -1!important;width:100%!important;min-width:0;flex:none!important;order:initial!important;font-size:14px!important;padding:12px!important}
+  .content-post__actions a[href*="content-hub-download"]{grid-row:1}
+  .content-post__actions [data-save-content]{grid-row:2}
+  .content-post__actions [data-open-content-preview],.content-post__actions a[href*="&edit="],.content-post__actions form{grid-row:3;order:initial!important;width:100%!important;height:44px!important;min-height:44px!important}
+  .content-post__actions [data-open-content-preview]{grid-column:1}
+  .content-post__actions a[href*="&edit="]{grid-column:2}
+  .content-post__actions form{grid-column:3}
+}
+
 /* Use direct SVG images for browsers that do not paint CSS masks reliably. */
 .content-post__actions a[href*="content-hub-download"],.content-post__actions [data-open-content-preview],.content-post__actions a[href*="&edit="],.content-post__actions form .button{background:var(--content-panel-strong);color:var(--content-ink);border-color:var(--content-line)}
 .content-post__actions .button::before{background:transparent center/contain no-repeat}
