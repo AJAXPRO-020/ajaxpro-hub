@@ -64,6 +64,13 @@ export const initNotableStat=(root,sharedState)=>{
   if(!workspace)return {activate(){},deactivate(){},reset(){},getRequirementStatus(){return {matchData:false,matchStats:false}}};
   const fixtures=fixturesFor(root),select=workspace.querySelector('[data-notable-select]'),valueInput=workspace.querySelector('[data-notable-value-input]'),headlineInput=workspace.querySelector('[data-notable-headline-input]'),detailInput=workspace.querySelector('[data-notable-detail-input]'),reset=workspace.querySelector('[data-notable-reset]'),preview=workspace.querySelector('[data-notable-preview]'),status=workspace.querySelector('[data-notable-status]');
   const stateByFixture=new Map();
+  const editorStats=()=>{
+    const read=(id,team)=>{const input=root.querySelector(`[data-stats-workspace] [data-stat-id="${id}"][data-team="${team}"]`);const value=input?.value?.trim();return value===''?null:value};
+    const teamStats=Object.fromEntries(['xg','xgot','possession','shots','shotsOnTarget','bigChances','corners'].map(id=>[id,read(id,'ajax')]));
+    const opponentTeamStats=Object.fromEntries(['xg','xgot','possession','shots','shotsOnTarget','bigChances','corners'].map(id=>[id,read(id,'opponent')]));
+    return {teamStats,opponentTeamStats};
+  };
+  const candidatesFor=(payload,match)=>{const direct=notableCandidates(payload,match);return direct.length?direct:notableCandidates({...payload,...editorStats()},match)};
   const fixture=()=>fixtures.find(item=>item.fixture_key===sharedState.selectedFixtureKey)??fixtures[0]??null;
   const stateFor=key=>{if(!stateByFixture.has(key))stateByFixture.set(key,{selectedId:'',manual:false,value:'',headline:'',detail:''});return stateByFixture.get(key)};
   const syncPreview=(current,match)=>{
@@ -72,7 +79,7 @@ export const initNotableStat=(root,sharedState)=>{
     preview.dataset.notableValue=current.value.trim();preview.dataset.notableHeadline=current.headline.trim();preview.dataset.notableDetail=current.detail.trim();
   };
   const render=()=>{
-    const match=fixture(),payload=match?sharedState.getMatchStats?.(match.fixture_key):null,candidates=notableCandidates(payload,match),current=stateFor(match?.fixture_key??'');
+    const match=fixture(),payload=match?sharedState.getMatchStats?.(match.fixture_key):null,candidates=candidatesFor(payload,match),current=stateFor(match?.fixture_key??'');
     if(!current.manual){const proposal=candidates[0];current.selectedId=proposal?.id??'';current.value=proposal?.value??'';current.headline=proposal?.headline??'';current.detail=proposal?.detail??'';}
     select.replaceChildren(new Option('Kies een inzicht',''),...candidates.map(item=>new Option(item.headline,item.id)));
     select.value=current.selectedId;select.disabled=!candidates.length;
@@ -87,13 +94,13 @@ export const initNotableStat=(root,sharedState)=>{
     const output=root.querySelector('[name="social-output"]:checked');preview.dataset.aspect=output?.value??'portrait-4x5';workspace.querySelector('[data-notable-ratio]').textContent=output?.value==='vertical-9x16'?'9:16':'4:5';
     root.dispatchEvent(new CustomEvent('socials:format-status-change',{detail:{formatId:'notable-stat'}}));
   };
-  select.addEventListener('change',()=>{const match=fixture(),current=stateFor(match?.fixture_key??''),proposal=notableCandidates(sharedState.getMatchStats?.(match?.fixture_key),match).find(item=>item.id===select.value);if(proposal){Object.assign(current,{selectedId:proposal.id,manual:true,value:proposal.value,headline:proposal.headline,detail:proposal.detail});render()}});
+  select.addEventListener('change',()=>{const match=fixture(),current=stateFor(match?.fixture_key??''),proposal=candidatesFor(sharedState.getMatchStats?.(match?.fixture_key),match).find(item=>item.id===select.value);if(proposal){Object.assign(current,{selectedId:proposal.id,manual:true,value:proposal.value,headline:proposal.headline,detail:proposal.detail});render()}});
   for(const [input,field] of [[valueInput,'value'],[headlineInput,'headline'],[detailInput,'detail']])input.addEventListener('input',()=>{const current=stateFor(fixture()?.fixture_key??'');current[field]=input.value;current.manual=true;reset.disabled=false;syncPreview(current,fixture());preview.hidden=!(current.value.trim()&&current.headline.trim());workspace.querySelector('[data-notable-empty]').hidden=!preview.hidden});
   reset.addEventListener('click',()=>{stateByFixture.delete(fixture()?.fixture_key??'');render()});
   root.addEventListener('socials:match-stats',event=>{if(event.detail?.fixtureKey===fixture()?.fixture_key)render()});
   root.addEventListener('socials:match-selection',render);
   root.querySelectorAll('[name="social-output"]').forEach(input=>input.addEventListener('change',render));
   render();
-  return {activate:render,deactivate(){},reset(){stateByFixture.delete(fixture()?.fixture_key??'');render()},getRequirementStatus(){const match=fixture();return {matchData:Boolean(match),matchStats:notableCandidates(sharedState.getMatchStats?.(match?.fixture_key),match).length>0}}};
+  return {activate:render,deactivate(){},reset(){stateByFixture.delete(fixture()?.fixture_key??'');render()},getRequirementStatus(){const match=fixture();return {matchData:Boolean(match),matchStats:candidatesFor(sharedState.getMatchStats?.(match?.fixture_key),match).length>0}}};
 };
 export const notableStatFormat={id:'notable-stat',label:'Opvallend cijfer',requirements:['matchData','matchStats'],init:initNotableStat};
