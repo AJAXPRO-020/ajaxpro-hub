@@ -6,8 +6,9 @@ set -euo pipefail
 
 MODE=develop
 HANDOFF_PATH=
-REMOTE=${PREFLIGHT_REMOTE:-origin}
-BASE=${PREFLIGHT_BASE:-main}
+# The safety baseline is intentionally not configurable.
+REMOTE=origin
+BASE=main
 EXPECTED_REMOTE_HOST=github.com
 EXPECTED_REMOTE_PATH=ajaxpro-020/ajaxpro-hub
 
@@ -46,7 +47,7 @@ fi
 cd "$ROOT"
 REMOTE_REF="$REMOTE/$BASE"
 
-REMOTE_URL=$(git remote get-url "$REMOTE" 2>/dev/null || true)
+REMOTE_URL=$(git config --get "remote.$REMOTE.url" 2>/dev/null || true)
 NORMALIZED_REMOTE_URL=$(printf '%s' "$REMOTE_URL" | tr '[:upper:]' '[:lower:]')
 NORMALIZED_REMOTE_URL=${NORMALIZED_REMOTE_URL%.git}
 NORMALIZED_REMOTE_URL=${NORMALIZED_REMOTE_URL%/}
