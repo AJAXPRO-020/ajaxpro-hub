@@ -53,6 +53,7 @@ test("Top 3 gebruikt alleen gedeelde state en declareert alle requirements",()=>
   assert.match(source,/sharedState\.getMatchStats/);
   assert.match(source,/requirements:\["matchData","matchStats","playerStats","playerPhoto"\]/);
   assert.match(source,/reset\(\)\{selections=\["","",""\];render\(\)\}/);
+  assert.match(source,/normalizeSelections/);
   assert.doesNotMatch(source,/fetch\(|XMLHttpRequest|fotmob\.com/);
 });
 
