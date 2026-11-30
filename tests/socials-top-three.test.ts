@@ -24,6 +24,7 @@ test("Top 3 rendert drie lege handmatige spelerskeuzes",async()=>{
   assert.equal((html.match(/data-top-three-player-slot=/g)??[]).length,3);
   assert.equal((html.match(/data-top-three-preview-player=/g)??[]).length,3);
   assert.equal((html.match(/<option value="">Stats eerst ophalen<\/option>/g)??[]).length,3);
+  assert.equal((html.match(/name="top-three-player-[123]"/g)??[]).length,3);
   assert.match(html,/0 van 3 spelers gekozen/);
 });
 
