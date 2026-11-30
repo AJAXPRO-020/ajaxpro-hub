@@ -40,3 +40,9 @@ test('Een wedstrijd zonder positieve uitschieter krijgt een negatief of spelerfa
   assert.equal(list[0].id,'negative-shots');
   assert.match(list[0].headline,/maar 10 schoten/);
 });
+
+test('Opgeslagen numerieke tekst wordt ook als wedstrijdstatistiek gebruikt',()=>{
+  const list=notableCandidates({teamStats:{xg:'0.57',shots:'10',possession:'41',bigChances:'1'},opponentTeamStats:{xg:'1.78',shots:'16',possession:'59',bigChances:'3'},players:[]},{home_team:'Feyenoord',away_team:'Ajax',goals_home:1,goals_away:1});
+  assert.equal(list[0].id,'negative-shots');
+  assert.equal(list[1].id,'negative-possession');
+});

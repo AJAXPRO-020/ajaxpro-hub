@@ -1,5 +1,6 @@
-const valid=value=>typeof value==='number'&&Number.isFinite(value);
-const number=(value,digits=0)=>value.toFixed(digits).replace('.',',');
+const numeric=value=>typeof value==='number'||(typeof value==='string'&&value.trim()!==''&&Number.isFinite(Number(value)))?Number(value):null;
+const valid=value=>numeric(value)!==null;
+const number=(value,digits=0)=>numeric(value).toFixed(digits).replace('.',',');
 const ajaxIndex=fixture=>fixture?.home_team?.trim().toLowerCase()==='ajax'?0:1;
 const periodStat=(payload,period,key,index)=>{
   const groups=payload?.fotmobApi?.raw?.content?.stats?.Periods?.[period]?.stats;
