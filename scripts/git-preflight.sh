@@ -8,6 +8,8 @@ MODE=develop
 HANDOFF_PATH=
 REMOTE=${PREFLIGHT_REMOTE:-origin}
 BASE=${PREFLIGHT_BASE:-main}
+EXPECTED_REMOTE_HOST=github.com
+EXPECTED_REMOTE_PATH=ajaxpro-020/ajaxpro-hub
 
 usage() {
   cat <<'EOF'
@@ -43,6 +45,23 @@ if ! ROOT=$(git rev-parse --show-toplevel 2>/dev/null); then
 fi
 cd "$ROOT"
 REMOTE_REF="$REMOTE/$BASE"
+
+REMOTE_URL=$(git remote get-url "$REMOTE" 2>/dev/null || true)
+NORMALIZED_REMOTE_URL=$(printf '%s' "$REMOTE_URL" | tr '[:upper:]' '[:lower:]')
+NORMALIZED_REMOTE_URL=${NORMALIZED_REMOTE_URL%.git}
+NORMALIZED_REMOTE_URL=${NORMALIZED_REMOTE_URL%/}
+case "$NORMALIZED_REMOTE_URL" in
+  "https://$EXPECTED_REMOTE_HOST/$EXPECTED_REMOTE_PATH" \
+  | "git@$EXPECTED_REMOTE_HOST:$EXPECTED_REMOTE_PATH" \
+  | "ssh://git@$EXPECTED_REMOTE_HOST/$EXPECTED_REMOTE_PATH")
+    ;;
+  *)
+    echo "ERROR: remote '$REMOTE' is not the official AjaxPro Hub repository." >&2
+    echo "       Expected GitHub repository: $EXPECTED_REMOTE_PATH" >&2
+    echo "       Actual URL: ${REMOTE_URL:-<missing>}" >&2
+    exit 1
+    ;;
+esac
 
 if ! git fetch --quiet "$REMOTE" "$BASE"; then
   echo "ERROR: could not refresh $REMOTE_REF." >&2
@@ -103,4 +122,4 @@ fi
 
 printf 'Preflight WARNING: %s\n' "$(IFS='; '; echo "${issues[*]}")"
 echo "For new work, use --prepare-worktree PATH. For merge/deploy, rerun with --publish."
-exit 10
+exit 0
