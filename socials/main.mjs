@@ -1,7 +1,7 @@
 import { statsFormat } from "/socials/formats/stats.mjs";
 import { selectedMatchContext } from "/socials/match-context.mjs";
 import { shotsMapFormat, ajaxShots } from "/socials/formats/shots-map.mjs?v=20261115-raw-shots";
-import { notableStatFormat } from "/socials/formats/notable-stat.mjs?v=20261130-selection";
+import { notableStatFormat } from "/socials/formats/notable-stat.mjs?v=20261130-numeric-text";
 import { cardVideoFormat } from "/socials/formats/card-video.mjs?v=20261126-instagram";
 import { outblinkerFormat,hasUsableStats } from "/socials/formats/outblinker.mjs?v=20261023-ui-tidy";
 import { topThreeFormat } from "/socials/formats/top-three.mjs?v=20261130-selection";
