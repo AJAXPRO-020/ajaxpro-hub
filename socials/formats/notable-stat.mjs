@@ -44,6 +44,16 @@ export const notableCandidates=(payload,fixture)=>{
     if(valid(player.recoveries)&&player.recoveries>=10)
       add(`player-recoveries-${player.fotmobId??player.name}`,68,`${player.recoveries}`,`${player.name} verovert de bal ${player.recoveries} keer`,'Balheroveringen in deze wedstrijd');
   }
+  if(!result.length){
+    if(valid(ajax.shots)&&valid(opponent.shots)&&ajax.shots<opponent.shots)
+      add('negative-shots',62,`${ajax.shots}`,`Ajax neemt maar ${ajax.shots} schoten`,`Tegenstander: ${opponent.shots}`);
+    if(valid(ajax.possession)&&valid(opponent.possession)&&ajax.possession<opponent.possession-8)
+      add('negative-possession',61,`${number(ajax.possession)}%`,`Ajax heeft ${number(ajax.possession)}% balbezit`,`Tegenstander: ${number(opponent.possession)}%`);
+    if(valid(ajax.bigChances)&&valid(opponent.bigChances)&&ajax.bigChances<opponent.bigChances)
+      add('negative-big-chances',60,`${ajax.bigChances}`,`Ajax creëert maar ${ajax.bigChances} grote kansen`,`Tegenstander: ${opponent.bigChances}`);
+    const rated=players.filter(player=>player?.name&&valid(player.rating)).sort((a,b)=>b.rating-a.rating)[0];
+    if(rated) add(`player-rating-${rated.fotmobId??rated.name}`,58,number(rated.rating,2),`${rated.name} krijgt de hoogste rating`,`${number(rated.rating,2)} in deze wedstrijd`);
+  }
   return result.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
 };
 

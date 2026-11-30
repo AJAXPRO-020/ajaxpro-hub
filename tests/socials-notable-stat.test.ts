@@ -34,3 +34,9 @@ test('Ontbrekende waarden worden niet als nul gelezen',()=>{
   assert.deepEqual(notableCandidates({teamStats:{xg:null,bigChances:null},opponentTeamStats:{xg:3,bigChances:5},players:[]},twente),[]);
   assert.deepEqual(notableCandidates(null,twente),[]);
 });
+
+test('Een wedstrijd zonder positieve uitschieter krijgt een negatief of spelerfallback-inzicht',()=>{
+  const list=notableCandidates({teamStats:{xg:.57,shots:10,possession:41,bigChances:1},opponentTeamStats:{xg:1.78,shots:16,possession:59,bigChances:3},players:[{name:'Owen Wijndal',rating:7.02}]},{home_team:'Feyenoord',away_team:'Ajax',goals_home:1,goals_away:1});
+  assert.equal(list[0].id,'negative-shots');
+  assert.match(list[0].headline,/maar 10 schoten/);
+});
