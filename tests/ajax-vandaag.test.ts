@@ -22,6 +22,11 @@ test("Ajax Vandaag gebruikt geselecteerde datumvelden en wist eerdere resultaten
   assert.match(source,/canvas\.toBlob/);
 });
 
+test("Ajax Vandaag behoudt in V2 de volledige werkruimteflow",()=>{
+  const css=read("../socials-v2.css");
+  assert.match(css,/\.socials-v2 \.ajax-vandaag-workspace:not\(\[hidden\]\)\{display:block/);
+});
+
 test("Ajax Vandaag koppelt canonieke tabellen en beide bestaande private mediabuckets",()=>{
   const source=read("../lib/ajax-vandaag-content.ts");
   for(const table of ["matches","clean_players","player_matches","clean_images","historical_media.assets"])assert.match(source,new RegExp(table.replace(".","\\.")));
