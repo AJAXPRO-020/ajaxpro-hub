@@ -88,7 +88,7 @@ export const initNotableStat=(root,sharedState)=>{
     valueInput.disabled=headlineInput.disabled=detailInput.disabled=!candidates.length;
     reset.disabled=!candidates.length||!current.manual;
     status.textContent=!payload?'Haal eerst de wedstrijdstats op.':!candidates.length?`Geen geschikt inzicht beschikbaar (schoten: ${String(payload.teamStats?.shots)}, tegenstander: ${String(payload.opponentTeamStats?.shots)}, invoer: ${String(editorStats().teamStats.shots)}).`:`${candidates.length} inzichten beschikbaar.`;
-    status.hidden=Boolean(candidates.length);
+    status.hidden=false;
     preview.hidden=!usable;workspace.querySelector('[data-notable-empty]').hidden=usable;
     syncPreview(current,match);
     const output=root.querySelector('[name="social-output"]:checked');preview.dataset.aspect=output?.value??'portrait-4x5';workspace.querySelector('[data-notable-ratio]').textContent=output?.value==='vertical-9x16'?'9:16':'4:5';
