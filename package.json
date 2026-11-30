@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
+    "preflight": "bash scripts/git-preflight.sh",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && tsx --test tests/*.test.ts",
     "db:migrate": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f db/migrations/001_motm.sql",
