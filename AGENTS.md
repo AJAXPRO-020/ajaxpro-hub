@@ -55,6 +55,16 @@ Herhaal geen projectcontext die al in `PRODUCT.md`, `DESIGN.md`, dit bestand of 
 - Herbouw geen schermen volledig voor een kleine UX-vraag.
 - Gebruik bestaande AjaxPro-styling en navigatie.
 
+## Git, worktrees en veilige publicatie
+
+- Voer vóór AjaxPro-werk 'npm run preflight' uit. Dit ververst 'origin/main' en rapporteert branch, commit, achterstand en lokale wijzigingen.
+- Een preflight-waarschuwing betekent: geen nieuwe wijzigingen bovenop die checkout starten zonder eerst een actuele taakworktree te kiezen. Gebruik 'bash scripts/git-preflight.sh --prepare-worktree /private/tmp/<naam>'; dit maakt een nieuwe branch vanaf 'origin/main' en laat de bestaande worktree ongemoeid. De ontwikkelcontrole retourneert bij zo'n waarschuwing exitcode 0; de uitvoer blijft expliciet.
+- Gebruik 'bash scripts/git-preflight.sh --publish' vóór merge, push of deployment. Deze modus blokkeert bij detached HEAD, direct werk op 'main', achterstand of niet-gecommitte wijzigingen.
+- Werk nooit rechtstreeks op 'main'. Gebruik per taak een unieke 'codex/<project>-<taak>'-branch en een eigen worktree. Bestaande lokale wijzigingen nooit resetten, staschen, overschrijven of verwijderen zonder expliciete opdracht.
+- Deploy niet automatisch vanuit een Codex-project of feature-worktree. Productiepublicatie is een afzonderlijke, expliciet geautoriseerde actie vanaf de afgesproken release-commit.
+- De preflight wijzigt geen bronbestanden, branches of bestaande worktrees. Alleen '--prepare-worktree' maakt een nieuwe worktree; opruimen blijft altijd handmatig en expliciet.
+- De preflight accepteert alleen de officiële AjaxPro Hub-remote op GitHub. Een afwijkende remote is altijd een fout.
+
 ## Impeccable usage
 
 Gebruik Impeccable als design-review- en polishlaag wanneer de gebruiker daarom vraagt.
