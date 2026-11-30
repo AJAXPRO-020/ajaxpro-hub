@@ -1,10 +1,10 @@
 import { statsFormat } from "/socials/formats/stats.mjs";
 import { selectedMatchContext } from "/socials/match-context.mjs";
 import { shotsMapFormat, ajaxShots } from "/socials/formats/shots-map.mjs?v=20261115-raw-shots";
-import { notableStatFormat } from "/socials/formats/notable-stat.mjs?v=20261113-outline";
+import { notableStatFormat } from "/socials/formats/notable-stat.mjs?v=20261130-selection";
 import { cardVideoFormat } from "/socials/formats/card-video.mjs?v=20261126-instagram";
 import { outblinkerFormat,hasUsableStats } from "/socials/formats/outblinker.mjs?v=20261023-ui-tidy";
-import { topThreeFormat } from "/socials/formats/top-three.mjs?v=20261023-ui-tidy";
+import { topThreeFormat } from "/socials/formats/top-three.mjs?v=20261130-selection";
 import { quoteFormat } from "/socials/formats/quote.mjs?v=20261023-ui-tidy";
 import { videoFormat } from "/socials/formats/video.mjs?v=20261023-socials-polish";
 import { initMatchStats } from "/socials/match-stats.mjs?v=20261113-format-grid";
