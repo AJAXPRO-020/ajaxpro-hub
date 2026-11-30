@@ -113,7 +113,7 @@ export const renderSocials = async (session:Session,fixtureLoader=loadSocialMatc
   if(process.env.DATABASE_URL){try{[available,stored]=await Promise.all([availabilityLoader(fixtures.map(fixture=>fixture.fixture_key)),storedLoader(fixtures.map(fixture=>fixture.fixture_key))])}catch(error){console.error("Socials stats availability unavailable",error)}}
   const matchStatus=fixturesAvailable?(fixtures.length===1?"Wedstrijd uit de centrale wedstrijddata.":`${fixtures.length} recente en aankomende wedstrijden beschikbaar.`):"De wedstrijddata is tijdelijk niet beschikbaar.";
   const body=`<main class="motm-main socials-shell${v2?" socials-v2":""}" data-socials-root${v2?" data-socials-v2":""}${localVideoPreview?" data-socials-local-video-preview=\"true\"":""}>
-    ${pageHeader("Socials",v2?"V2 bèta":"AjaxPro staff","/club/tools","Tools")}
+    ${pageHeader("Socials",v2?"AI pro formats maken":"AjaxPro staff","/club/tools","Tools")}
     ${v2?'<nav class="socials-v2-nav" aria-label="Contentsoort"><button type="button" data-v2-category="match" aria-current="page">Wedstrijdcontent</button><button type="button" data-v2-category="other">Overige content</button></nav>':''}
     ${matchStatsAction(fixtures,available,stored)}
     ${v2?`<section class="socials-v2-toolbar" aria-label="Werkbalk"><fieldset><legend>Publicatieformaat</legend><div class="socials-v2-output">${v2OutputChoices()}</div></fieldset><p class="socials-v2-save-status" data-v2-save-status role="status" aria-live="polite" hidden></p><button class="button secondary" type="button" data-v2-publish-all>Plaats alles in Discord</button></section>`:''}
@@ -130,5 +130,5 @@ export const renderSocials = async (session:Session,fixtureLoader=loadSocialMatc
     <template data-socials-stats-stored>${esc(JSON.stringify([...stored]))}</template>
     <template data-socials-players>${serializedPlayers(players)}</template>
   </main>`;
- return page(v2?"Socials V2 (beta)":"Socials",body,"",session,"tools",undefined,{stylesheets:["/socials.css?v=20261023-video-heading","/socials-quote-large.css?v=20260915-quote-large-v4","/socials-png.css?v=20261119-notable-preview","/socials-ajax-vandaag.css?v=2",...(v2?[]:["/socials-hallmark.css?v=1"]),"/socials-card-video.css?v=20261115-layout",...(v2?["/socials-v2.css?v=20261126-instagram"]:[])],moduleScripts:v2?["/socials/main.mjs?v=20261130-editor-fallback","/socials/v2.mjs?v=20261130-notable-restore"]:["/socials/main.mjs?v=20261115-card-video-ui"],imageSources:["blob:"],frameSources:["'self'"]});
+ return page(v2?"Socials":"Socials",body,"",session,"tools",undefined,{stylesheets:["/socials.css?v=20261023-video-heading","/socials-quote-large.css?v=20260915-quote-large-v4","/socials-png.css?v=20261119-notable-preview","/socials-ajax-vandaag.css?v=2",...(v2?[]:["/socials-hallmark.css?v=1"]),"/socials-card-video.css?v=20261115-layout",...(v2?["/socials-v2.css?v=20261126-instagram"]:[])],moduleScripts:v2?["/socials/main.mjs?v=20261130-editor-fallback","/socials/v2.mjs?v=20261130-notable-restore"]:["/socials/main.mjs?v=20261115-card-video-ui"],imageSources:["blob:"],frameSources:["'self'"]});
 };

@@ -24,7 +24,7 @@ const main=async()=>{
     const cookie=await createSessionCookie({id:'100000000000000001',username:'Lokale staffreview',avatar:null} as any,{roles:['local-socials-review']} as any);
     const headers=new Headers();for(const [k,v]of Object.entries(req.headers))if(v)headers.set(k,Array.isArray(v)?v.join(','):v);
     headers.set('cookie',cookie.split(';')[0]);
-    if(url.pathname!=='/api/club-tools'){const v2=url.pathname==='/club/tools/socials-v2';url.pathname='/api/club-tools';url.searchParams.set('view',v2?'socials-v2':'socials')}
+    if(url.pathname!=='/api/club-tools'){url.pathname='/api/club-tools';url.searchParams.set('view','socials')}
     const body=['GET','HEAD'].includes(req.method??'GET')?undefined:Readable.toWeb(req) as ReadableStream<Uint8Array>;
     const request=new Request(url,{method:req.method,headers,...(body?{body,duplex:'half'}:{})} as RequestInit);
     response=req.method==='POST'?await POST(request):await GET(request);

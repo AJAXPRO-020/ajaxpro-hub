@@ -151,7 +151,7 @@
     },
     {
       "source": "/club/tools/socials-v2",
-      "destination": "/api/club-tools?view=socials-v2"
+      "destination": "/club/tools/socials"
     },
     {
       "source": "/club/tools/content-hub",
