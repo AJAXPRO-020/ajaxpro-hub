@@ -1,1 +1,2 @@
-.street[class*="presentation-"] .scene.duel .duel-title h1 { text-align: center; }
+.scene.duel .duel-title { width: 100%; text-align: center; }
+.scene.duel .duel-title h1 { display: block; width: 100%; text-align: center; }
