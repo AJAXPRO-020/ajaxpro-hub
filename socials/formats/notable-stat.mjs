@@ -87,7 +87,7 @@ export const initNotableStat=(root,sharedState)=>{
     const usable=Boolean(current.value.trim()&&current.headline.trim());
     valueInput.disabled=headlineInput.disabled=detailInput.disabled=!candidates.length;
     reset.disabled=!candidates.length||!current.manual;
-    status.textContent=!payload?'Haal eerst de wedstrijdstats op.':!candidates.length?'Geen geschikt inzicht beschikbaar voor deze wedstrijd.':`${candidates.length} inzichten beschikbaar.`;
+    status.textContent=!payload?'Haal eerst de wedstrijdstats op.':!candidates.length?`Geen geschikt inzicht beschikbaar (schoten: ${String(payload.teamStats?.shots)}, tegenstander: ${String(payload.opponentTeamStats?.shots)}, invoer: ${String(editorStats().teamStats.shots)}).`:`${candidates.length} inzichten beschikbaar.`;
     status.hidden=Boolean(candidates.length);
     preview.hidden=!usable;workspace.querySelector('[data-notable-empty]').hidden=usable;
     syncPreview(current,match);
