@@ -17,18 +17,26 @@ import { publishDiscord } from "../lib/discord-publisher";
 import { videoService } from "../lib/socials-video";
 import { GET as playerRegistryGET, POST as playerRegistryPOST } from "../api-impl/player-registry-manage";
 import { loadSocialsV2Settings, saveSocialsV2Settings } from "../lib/socials-v2-settings";
+import { GET as podcastGET, POST as podcastPOST } from "../lib/podcast-http";
+import { runPodcastCheck } from "../lib/podcast";
 
 const MAX_SOCIALS_FUNCTION_UPLOAD = 3.5 * 1024 * 1024;
 
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=UTF-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 async function get(request:Request){
   const view=new URL(request.url).searchParams.get("view") ?? (new URL(request.url).pathname==='/club/tools/player-registry'?'player-registry':null);
+  if(view==="podcast-monitor"){
+    const secret=process.env.PODCAST_SCHEDULER_SECRET?.trim();
+    if(!secret||request.headers.get('authorization')!==`Bearer ${secret}`)return json({error:'Unauthorized'},401);
+    const result=await runPodcastCheck();return json(result,result.status==='error'?503:200);
+  }
   if(view==="content-hub"||view==="content-hub-upload-session"||view==="content-hub-download"||view==="content-hub-preview"){
     const session=await getSessionWithPermission(request,permissions.toolsSocials);
     if(!session)return redirect("/api/auth/discord-login?returnTo=/club/tools/content-hub");
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressGET(request);
+  if(view==="podcast")return podcastGET(request);
   if(view==="ajax-vandaag"||view==="ajax-vandaag-media"){
     const staff=await getSessionWithPermission(request,permissions.staffAccess);
     const allowed=staff&&await getSessionWithPermission(request,permissions.toolsSocials);
@@ -143,6 +151,7 @@ export async function POST(request:Request){
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressPOST(request);
+  if(view==="podcast")return podcastPOST(request);
   const session=await getSessionWithPermission(request,permissions.portalAccess);
   if(!session)return new Response("Unauthorized",{status:401});
   const staff=await getSessionWithPermission(request,permissions.staffAccess);

@@ -56,7 +56,8 @@ test('robots disallow and more specific allow',()=>{
 });
 test('Cloudflare cron signs only the press endpoint; stale and wrong signatures fail',async()=>{
  const config=readFileSync(new URL('../cloudflare/press-conferences/wrangler.toml',import.meta.url),'utf8');
- assert.match(config,/crons\s*=\s*\["7 \* \* \* \*"\]/);
+ assert.match(config,/"7 \* \* \* \*"/);
+ assert.match(config,/"0 \* \* \* \*"/);
  const worker=(await import('../cloudflare/press-conferences/worker.mjs')).default;
  const secret='press-conference-local-test-secret-0123456789';
  const before=globalThis.fetch;
@@ -75,7 +76,7 @@ test('Cloudflare cron signs only the press endpoint; stale and wrong signatures 
    assert.equal(verifyPressSchedulerRequest(request,Math.floor(Date.now()/1000)+301,secret),false);
    return Response.json({status:'not-due',count:0});
  };
- try { await worker.scheduled({}, {PRESS_SCHEDULER_SECRET:secret}); assert.equal(calls,1); }
+ try { await worker.scheduled({cron:'7 * * * *'}, {PRESS_SCHEDULER_SECRET:secret}); assert.equal(calls,1); }
  finally {globalThis.fetch=before;}
  const timestamp=String(Math.floor(Date.now()/1000));
  const wrong=createHmac('sha256','different-secret-01234567890123456789').update(`${timestamp}\nGET\n/api/press-conferences?action=check`).digest('hex');
