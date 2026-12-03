@@ -7,7 +7,7 @@ export type IlvyEpisode = { id: string; title: string; publishedAt: Date; spotif
 const FEED = 'https://www.omnycontent.com/d/playlist/0ca3211d-8be3-4c1c-9920-b2b5002dd803/75262cbd-76de-4ff8-9339-b50a00dfe525/be0790ce-6003-4e3f-afae-b50a00dfe52e/podcast.rss';
 const strip = (v: string) => v.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const tag = (x: string, n: string) => { const m = x.match(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'i')); return m ? strip(m[1]) : ''; };
-const attr = (x: string, n: string, a: string) => x.match(new RegExp(`<${n}[^>]*\\b${a}=["']([^"']+)["']`, 'i'))?.[1] ?? '';
+const attr = (x: string, n: string, a: string) => (x.match(new RegExp(`<${n}[^>]*\\b${a}=["']([^"']+)["']`, 'i'))?.[1] ?? '').replaceAll('&amp;', '&');
 const classify = (t: string): PodcastType => /matchday/i.test(t) ? 'matchday' : /café|cafe/i.test(t) ? 'cafe' : 'unknown';
 export const parsePodcastFeed = (xml: string): PodcastItem[] => [...xml.matchAll(/<item[\s\S]*?<\/item>/gi)].map(m => {
   const x = m[0], title = tag(x, 'title'), link = tag(x, 'link'), published = tag(x, 'pubDate') || tag(x, 'dc:date');

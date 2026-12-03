@@ -31,6 +31,11 @@ test('podcast feed classificeert Café en Matchday',()=>{
   assert.equal(items[0].guid,'a');
 });
 
+test('Omny-coverlink decodeert XML-entiteiten voor Discord en Staff',()=>{
+  const [item]=parsePodcastFeed('<rss><item><guid>cover</guid><title>AjaxPro Café</title><itunes:image href="https://www.omnycontent.com/image.jpg?t=1&amp;size=Large"/></item></rss>');
+  assert.equal(item.imageUrl,'https://www.omnycontent.com/image.jpg?t=1&size=Large');
+});
+
 test('Spotify mock levert een directe episode-link zonder credentials',async()=>{
   const old=process.env.SPOTIFY_MOCK;process.env.SPOTIFY_MOCK='1';
   try { const result=await spotifyEpisode({guid:'a',title:'AjaxPro Café test',description:'',publishedAt:null,imageUrl:null,url:'https://omny/audio.mp3',spotifyUrl:null,type:'cafe'}); assert.match(result!.url,/open\.spotify\.com\/episode/); }
