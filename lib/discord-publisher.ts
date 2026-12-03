@@ -41,9 +41,10 @@ export type DiscordSendResult =
   | { status: "sent"; messageId: string | null }
   | { status: "failed" | "unknown"; error: string; retryAfterSeconds?: number };
 
-const requiredWebhook = () => {
-  const value = process.env.DISCORD_PUBLICATION_WEBHOOK?.trim();
-  if (!value) throw new Error("DISCORD_PUBLICATION_WEBHOOK ontbreekt");
+const requiredWebhook = (sourceType: string) => {
+  const variable = sourceType === 'podcast' ? 'PODCAST_DISCORD_WEBHOOK' : 'DISCORD_PUBLICATION_WEBHOOK';
+  const value = process.env[variable]?.trim();
+  if (!value) throw new Error(`${variable} ontbreekt`);
   const url = new URL(value);
   if (url.protocol !== "https:" || !url.hostname.endsWith("discord.com")) {
     throw new Error("DISCORD_PUBLICATION_WEBHOOK is geen geldige Discord-webhook");
@@ -103,11 +104,11 @@ export const publishDiscord = async (input: DiscordPublication) => {
   if (existing?.status === "pending" && Date.now() - new Date(existing.attempted_at).getTime() < STALE_PENDING_MS) return { status: "in_progress" as const };
 
   const [claimed] = existing
-    ? await sql`UPDATE discord_publications SET status='pending',attempted_at=now(),error=NULL,actor_discord_user_id=${input.actorDiscordUserId ?? null},updated_at=now() WHERE id=${existing.id} AND status IN ('failed','pending') RETURNING id`
+    ? await sql`UPDATE discord_publications SET status='pending',attempted_at=now(),error=NULL,actor_discord_user_id=${input.actorDiscordUserId ?? null},updated_at=now() WHERE id=${existing.id} AND (status='failed' OR (status='pending' AND attempted_at < now() - interval '15 minutes')) RETURNING id`
     : await sql`INSERT INTO discord_publications(idempotency_key,source_type,source_id,actor_discord_user_id) VALUES(${input.idempotencyKey},${input.sourceType},${input.sourceId},${input.actorDiscordUserId ?? null}) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`;
   if (!claimed) return { status: "in_progress" as const };
 
-  const result = await sendDiscordWebhook(requiredWebhook(), input);
+  const result = await sendDiscordWebhook(requiredWebhook(input.sourceType), input);
   if (result.status === "sent") {
     await sql`UPDATE discord_publications SET status='sent',discord_message_id=${result.messageId},published_at=now(),error=NULL,updated_at=now() WHERE id=${claimed.id} AND status='pending'`;
     return { status: "sent" as const, messageId: result.messageId };
