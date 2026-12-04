@@ -30,7 +30,8 @@ export const initMatchStats=(root,sharedState)=>{
   if(!button||!status||!fixtures.length)return {activate(){}};
 
   const requestedFixture=new URL(location.href).searchParams.get("fixture");
-  let selectedFixtureKey=fixtures.some(f=>f.fixture_key===requestedFixture)?requestedFixture:fixtures[0].fixture_key;
+  const initialFixture=root.dataset.socialsInitialFixture;
+  let selectedFixtureKey=fixtures.some(f=>f.fixture_key===requestedFixture)?requestedFixture:fixtures.some(f=>f.fixture_key===initialFixture)?initialFixture:fixtures[0].fixture_key;
   if(matchSelect)matchSelect.value=selectedFixtureKey;
   const loading=new Set();
   const selectedFixture=()=>fixtures.find(fixture=>fixture.fixture_key===selectedFixtureKey)??fixtures[0];
