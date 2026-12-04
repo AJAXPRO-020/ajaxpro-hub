@@ -1,6 +1,7 @@
 import { resolveFotMobMatch } from "./fotmob-match-resolver";
 import { fetchFotMobAjaxMatch, type FotMobSocialsMatch } from "./fotmob-socials-parser";
 import { loadSocialMatchdayFixtures, type SocialMatchdayFixture } from "./socials-match-context";
+import type { ProviderDiagnostic } from "./provider-diagnostics";
 
 export type SocialsMatchStatsPayload = FotMobSocialsMatch & { fixtureKey: string };
 
@@ -8,6 +9,7 @@ type LoaderOptions = {
   fixtureLoader?: () => Promise<SocialMatchdayFixture[]>;
   resolver?: typeof resolveFotMobMatch;
   parser?: typeof fetchFotMobAjaxMatch;
+  onDiagnostic?: (diagnostic: ProviderDiagnostic) => void;
 };
 
 export class SocialsMatchStatsError extends Error {
@@ -47,7 +49,7 @@ export const loadSocialsMatchStats = async (
       awayTeam: fixture.away_team,
     });
     if (!resolved) throw new SocialsMatchStatsError("Wedstrijd niet gevonden.", 404);
-    const parsed = await (options.parser ?? fetchFotMobAjaxMatch)(resolved.url);
+    const parsed = await (options.parser ?? fetchFotMobAjaxMatch)(resolved.url, { onDiagnostic: options.onDiagnostic });
     if (!hasUsableMatchStats(parsed)) {
       throw new SocialsMatchStatsError("Nog geen wedstrijdstats beschikbaar.", 409);
     }

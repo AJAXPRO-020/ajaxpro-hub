@@ -30,6 +30,10 @@
     {
       "path": "/api/next-match?view=content-hub-cleanup",
       "schedule": "17 4 * * *"
+    },
+    {
+      "path": "/api/club-tools?view=socials-match-stats-retry",
+      "schedule": "15 6 * * *"
     }
   ],
   "redirects": [

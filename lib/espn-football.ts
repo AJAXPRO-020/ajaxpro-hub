@@ -1,0 +1,36 @@
+import type { FotMobSocialsMatch, FotMobMatchEvent } from "./fotmob-socials-parser";
+import type { SocialMatchdayFixture } from "./socials-match-context";
+
+const ORIGIN="https://site.api.espn.com/apis/site/v2/sports/soccer";
+type Obj=Record<string,any>;
+const obj=(v:any):Obj=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+const arr=(v:any):any[]=>Array.isArray(v)?v:[];
+const num=(v:any)=>{const n=Number(v);return Number.isFinite(n)?n:null};
+const stat=(rows:any[],name:string)=>{const x=rows.find(row=>row?.name===name);return num(x?.value??x?.displayValue)};
+
+export type EspnSnapshot={source:"espn";eventId:string;fetchedAt:string;sourceEndpoints:string[];raw:Obj;payload:FotMobSocialsMatch};
+export class EspnError extends Error { constructor(message:string,readonly status=502,options?:ErrorOptions){super(message,options)} }
+
+const request=async(url:string,fetcher:typeof fetch)=>{let response:Response;try{response=await fetcher(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(15000)})}catch(error){throw new EspnError("ESPN is tijdelijk niet bereikbaar.",502,{cause:error})}if(!response.ok)throw new EspnError(`ESPN antwoordde met HTTP ${response.status}.`,502);try{return obj(await response.json())}catch(error){throw new EspnError("ESPN antwoordde geen geldige JSON.",502,{cause:error})}};
+const team=(value:any)=>obj(value?.team);
+const name=(value:any)=>String(value?.displayName??value?.shortDisplayName??"").trim()||null;
+const side=(competition:any,homeAway:"home"|"away")=>obj(arr(competition?.competitors).find(x=>x?.homeAway===homeAway));
+
+export const importEspnMatch=async(fixture:Pick<SocialMatchdayFixture,"home_team"|"away_team"|"kickoff_at">,options:{fetcher?:typeof fetch;now?:()=>Date}={}):Promise<EspnSnapshot>=>{
+  const date=new Date(fixture.kickoff_at).toISOString().slice(0,10).replaceAll("-","");
+  const fetcher=options.fetcher??fetch;
+  const scoreboard=`${ORIGIN}/ned.cup/scoreboard?dates=${date}`;
+  const listing=await request(scoreboard,fetcher);
+  const candidates=arr(listing.events).filter(event=>name(team(event?.competitions?.[0]?.competitors?.find((x:any)=>x.homeAway==='home')))?.includes(fixture.home_team));
+  const event=candidates.find((candidate:any)=>{const c=obj(candidate.competitions?.[0]);return name(team(side(c,"home")))?.includes(fixture.home_team)&&name(team(side(c,"away")))?.includes(fixture.away_team)})??candidates[0];
+  if(!event?.id)throw new EspnError("ESPN-wedstrijd niet gevonden.",404);
+  const endpoint=`${ORIGIN}/ned.cup/summary?event=${encodeURIComponent(event.id)}`;
+  const summary=await request(endpoint,fetcher),competition=obj(summary.header?.competitions?.[0]),home=side(competition,"home"),away=side(competition,"away");
+  const stats=(teamRow:any)=>{const rows=arr(teamRow?.statistics);const passes=stat(rows,"totalPasses"),accurate=stat(rows,"accuratePasses");return {possession:stat(rows,"possessionPct"),xg:null,xgot:null,shots:stat(rows,"totalShots"),shotsOnTarget:stat(rows,"shotsOnTarget"),corners:stat(rows,"wonCorners"),passes,accuratePasses:accurate,passAccuracy:passes&&accurate!==null?Math.round(accurate/passes*1000)/10:null,bigChances:null,fouls:stat(rows,"foulsCommitted"),yellowCards:stat(rows,"yellowCards"),redCards:stat(rows,"redCards")}};
+  const homeStats=stats(arr(summary.boxscore?.teams).find((x:any)=>x.homeAway==='home')),awayStats=stats(arr(summary.boxscore?.teams).find((x:any)=>x.homeAway==='away'));
+  const ajaxHome=name(team(home))?.includes(fixture.home_team), ajax=ajaxHome?homeStats:awayStats, opponent=ajaxHome?awayStats:homeStats;
+  const players=arr(summary.rosters).flatMap((roster:any)=>{const isAjax=name(roster.team)?.includes("Ajax")||name(roster.team)?.includes(fixture.home_team);return isAjax?arr(roster.roster).map((player:any)=>{const rows=arr(player.statistics);return {fotmobId:null,optaId:null,name:player.athlete?.displayName??null,minutes:num(player.minutesPlayed),goals:stat(rows,"goals"),assists:stat(rows,"assists"),xg:null,xa:null,xgot:null,shots:stat(rows,"shots"),shotsOnTarget:stat(rows,"shotsOnTarget"),chancesCreated:stat(rows,"chancesCreated"),passes:stat(rows,"totalPasses"),accuratePasses:stat(rows,"accuratePasses"),passAccuracy:null,tackles:stat(rows,"tackles"),interceptions:stat(rows,"interceptions"),recoveries:stat(rows,"recoveries"),groundDuelsWon:null,aerialDuelsWon:null,duelsWon:null,rating:null}}):[]});
+  const events:FotMobMatchEvent[]=arr(summary.keyEvents).map((x:any)=>({eventId:num(x.id),type:x.scoringPlay?"Goal":x.redCard?"Card":"Substitution",minute:num(String(x.clock?.displayValue??"").replace(/[^0-9].*/,"")),minuteAdded:null,playerId:num(x.athlete?.id),playerName:x.athlete?.displayName??null,assistPlayerId:null,assistPlayerName:null,teamId:num(x.team?.id),teamName:name(x.team),isHome:name(x.team)===name(team(home)),card:x.redCard?"Red":null,playerInId:null,playerInName:null,playerOutId:null,playerOutName:null}));
+  const payload:any={match:{fotmobId:null,homeTeam:name(team(home)),awayTeam:name(team(away)),homeScore:num(home.score),awayScore:num(away.score),date:competition.date??fixture.kickoff_at,finished:competition.status?.type?.completed===true},teamStats:ajax,opponentTeamStats:opponent,players,fotmobApi:{source:"espn",matchId:Number(event.id),fetchedAt:(options.now??(()=>new Date()))().toISOString(),events,shots:[],lineups:{homeTeam:{players:arr(summary.rosters).find((x:any)=>x.homeAway==='home')?.roster??[]},awayTeam:{players:arr(summary.rosters).find((x:any)=>x.homeAway==='away')?.roster??[]}},formations:{home:null,away:null},teamStatsByPeriod:{},raw:summary}};
+  return {source:"espn",eventId:String(event.id),fetchedAt:(options.now??(()=>new Date()))().toISOString(),sourceEndpoints:[scoreboard,endpoint],raw:summary,payload};
+};

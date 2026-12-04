@@ -1,4 +1,5 @@
 const FOTMOB_HOSTS = new Set(["fotmob.com", "www.fotmob.com"]);
+import { safeEndpoint, safeErrorMessage, type ProviderDiagnostic } from "./provider-diagnostics";
 
 export const FOTMOB_AJAX_TEAM_ID = 8593;
 
@@ -288,7 +289,7 @@ export const parseFotMobAjaxMatchHtml = (html: string): FotMobSocialsMatch => {
     }];
   });
 
-  return {
+  const normalized: FotMobSocialsMatch = {
     match: {
       fotmobId: nullableInteger(general.matchId),
       homeTeam: nullableString(homeTeam?.name),
@@ -302,22 +303,32 @@ export const parseFotMobAjaxMatchHtml = (html: string): FotMobSocialsMatch => {
     opponentTeamStats: parsedTeamStats(content, ajaxIndex === 0 ? 1 : 0),
     players,
   };
+  const inlineApi = parseFotMobApiPayload({ general, content, header }, () => new Date());
+  return inlineApi && (inlineApi.shots.length > 0 || inlineApi.events.length > 0 || inlineApi.lineups !== null)
+    ? { ...normalized, fotmobApi: inlineApi }
+    : normalized;
 };
 
-type FetchOptions = { fetcher?: typeof fetch };
+type FetchOptions = { fetcher?: typeof fetch; onDiagnostic?: (diagnostic: ProviderDiagnostic) => void };
+const diagnostic = (options: FetchOptions, started: number, endpoint: string, patch: Omit<ProviderDiagnostic, "provider"|"endpoint"|"durationMs">) =>
+  options.onDiagnostic?.({provider:"fotmob", endpoint:safeEndpoint(endpoint), durationMs:Date.now()-started, ...patch});
 
 export const fetchFotMobAjaxMatch = async (url: string, options: FetchOptions = {}) => {
   const parsedUrl = new URL(url);
   if (parsedUrl.protocol !== "https:" || !FOTMOB_HOSTS.has(parsedUrl.hostname)) {
     throw new FotMobParserError("Alleen publieke HTTPS-wedstrijdpagina's van FotMob zijn toegestaan.");
   }
-  const response = await (options.fetcher ?? fetch)(parsedUrl, {
-    headers: { accept: "text/html,application/xhtml+xml" },
+  const htmlStarted=Date.now();
+  let response: Response;
+  try { response = await (options.fetcher ?? fetch)(parsedUrl, {
+    headers: { accept: "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (compatible; AjaxPro/1.0; +https://ajaxpro.fans)", "accept-language": "en-US,en;q=0.9" },
     redirect: "follow",
     signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new FotMobParserError(`FotMob antwoordde met HTTP ${response.status}.`);
-  const parsed = parseFotMobAjaxMatchHtml(await response.text());
+  }); } catch (error) { diagnostic(options,htmlStarted,parsedUrl.toString(),{httpStatus:null,outcome:error instanceof DOMException&&error.name==="TimeoutError"?"timeout":"error",errorMessage:safeErrorMessage(error),responseSummary:{stage:"html"}}); throw error; }
+  if (!response.ok) { diagnostic(options,htmlStarted,parsedUrl.toString(),{httpStatus:response.status,outcome:response.status===403||response.status===429?"blocked":"http_error",errorMessage:`FotMob antwoordde met HTTP ${response.status}.`,responseSummary:{stage:"html"}}); throw new FotMobParserError(`FotMob antwoordde met HTTP ${response.status}.`); }
+  let parsed: FotMobSocialsMatch;
+  try { parsed = parseFotMobAjaxMatchHtml(await response.text()); } catch (error) { diagnostic(options,htmlStarted,parsedUrl.toString(),{httpStatus:response.status,outcome:"parser_error",errorMessage:safeErrorMessage(error),responseSummary:{stage:"html"}}); throw error; }
+  diagnostic(options,htmlStarted,parsedUrl.toString(),{httpStatus:response.status,outcome:"success",errorMessage:null,responseSummary:{stage:"html",hasMatch:true,playerCount:parsed.players.length,htmlHasLineups:Boolean((parsed as any).fotmobApi?.lineups),htmlHasShotmap:Boolean((parsed as any).fotmobApi?.shots),htmlHasEvents:Boolean((parsed as any).fotmobApi?.events)}});
   const matchId = parsed.match.fotmobId;
   if (matchId === null) return parsed;
   try {
@@ -330,12 +341,15 @@ export const fetchFotMobAjaxMatch = async (url: string, options: FetchOptions = 
 
 export const fetchFotMobMatchDetails = async (matchId: number, options: FetchOptions & { now?: () => Date } = {}) => {
   if (!Number.isInteger(matchId) || matchId <= 0) throw new FotMobParserError("Ongeldig FotMob-wedstrijd-ID.");
-  const response = await (options.fetcher ?? fetch)(`https://www.fotmob.com/api/data/matchDetails?matchId=${encodeURIComponent(matchId)}`, {
-    headers: { accept: "application/json, text/plain, */*", referer: "https://www.fotmob.com/" }, redirect: "follow", signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new FotMobParserError(`FotMob API antwoordde met HTTP ${response.status}.`);
-  const payload: unknown = await response.json();
+  const endpoint=`https://www.fotmob.com/api/data/matchDetails?matchId=${encodeURIComponent(matchId)}`, started=Date.now();
+  let response: Response;
+  try { response = await (options.fetcher ?? fetch)(endpoint, {
+    headers: { accept: "application/json, text/plain, */*", referer: "https://www.fotmob.com/", origin: "https://www.fotmob.com", "user-agent": "Mozilla/5.0 (compatible; AjaxPro/1.0; +https://ajaxpro.fans)", "x-requested-with": "XMLHttpRequest", "accept-language": "en-US,en;q=0.9" }, redirect: "follow", signal: AbortSignal.timeout(15_000),
+  }); } catch (error) { diagnostic(options,started,endpoint,{httpStatus:null,outcome:error instanceof DOMException&&error.name==="TimeoutError"?"timeout":"error",errorMessage:safeErrorMessage(error),responseSummary:{stage:"matchDetails"}}); throw error; }
+  if (!response.ok) { diagnostic(options,started,endpoint,{httpStatus:response.status,outcome:response.status===403||response.status===429?"blocked":"http_error",errorMessage:`FotMob API antwoordde met HTTP ${response.status}.`,responseSummary:{stage:"matchDetails"}}); throw new FotMobParserError(`FotMob API antwoordde met HTTP ${response.status}.`); }
+  let payload: unknown; try { payload=await response.json(); } catch(error) { diagnostic(options,started,endpoint,{httpStatus:response.status,outcome:"parser_error",errorMessage:safeErrorMessage(error),responseSummary:{stage:"matchDetails"}}); throw error; }
   const parsed = parseFotMobApiPayload(objectValue(payload) ?? {}, options.now ?? (() => new Date()));
-  if (!parsed) throw new FotMobParserError("FotMob API antwoordde zonder geldige matchDetails-structuur.");
+  if (!parsed) { diagnostic(options,started,endpoint,{httpStatus:response.status,outcome:"parser_error",errorMessage:"FotMob API antwoordde zonder geldige matchDetails-structuur.",responseSummary:{stage:"matchDetails"}}); throw new FotMobParserError("FotMob API antwoordde zonder geldige matchDetails-structuur."); }
+  diagnostic(options,started,endpoint,{httpStatus:response.status,outcome:"success",errorMessage:null,responseSummary:{stage:"matchDetails",hasGeneral:true,hasContent:true,shotCount:parsed.shots.length,eventCount:parsed.events.length,hasLineups:Boolean(parsed.lineups)}});
   return parsed;
 };
