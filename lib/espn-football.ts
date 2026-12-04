@@ -9,7 +9,30 @@ const num=(v:any)=>{const n=Number(v);return Number.isFinite(n)?n:null};
 const stat=(rows:any[],name:string)=>{const x=rows.find(row=>row?.name===name);return num(x?.value??x?.displayValue)};
 
 export type EspnSnapshot={source:"espn";eventId:string;fetchedAt:string;sourceEndpoints:string[];raw:Obj;payload:FotMobSocialsMatch};
+export type EspnSupplementResult={payload:FotMobSocialsMatch;usedFields:string[]};
 export class EspnError extends Error { constructor(message:string,readonly status=502,options?:ErrorOptions){super(message,options)} }
+
+const usable=(value:unknown)=>value!==null&&value!==undefined;
+const playerKey=(value:unknown)=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const mergeStats=(base:any,supplement:any)=>Object.fromEntries(Object.keys(base).map(key=>[key,usable(base[key])?base[key]:supplement?.[key]??null]));
+
+export const mergeEspnSupplement=(base:FotMobSocialsMatch,espn:FotMobSocialsMatch):EspnSupplementResult=>{
+  const usedFields:string[]=[];
+  const teamStats=mergeStats(base.teamStats,espn.teamStats) as FotMobSocialsMatch["teamStats"],opponentTeamStats=mergeStats(base.opponentTeamStats,espn.opponentTeamStats) as FotMobSocialsMatch["opponentTeamStats"];
+  if(JSON.stringify(teamStats)!==JSON.stringify(base.teamStats)||JSON.stringify(opponentTeamStats)!==JSON.stringify(base.opponentTeamStats))usedFields.push("teamstats");
+  const supplementByName=new Map(espn.players.map(player=>[playerKey(player.name),player]));
+  const players=base.players.map(player=>{const supplement=supplementByName.get(playerKey(player.name));if(!supplement)return player;const merged=mergeStats(player,supplement) as FotMobSocialsMatch["players"][number];return merged});
+  if(players.some((player,index)=>JSON.stringify(player)!==JSON.stringify(base.players[index])))usedFields.push("playerstats");
+  const fotmobApi=base.fotmobApi?{...base.fotmobApi,
+    events:base.fotmobApi.events.length?base.fotmobApi.events:espn.fotmobApi?.events??[],
+    shots:base.fotmobApi.shots.length?base.fotmobApi.shots:espn.fotmobApi?.shots??[],
+    lineups:base.fotmobApi.lineups??espn.fotmobApi?.lineups??null
+  }:espn.fotmobApi;
+  if(base.fotmobApi&&fotmobApi){if(!base.fotmobApi.events.length&&fotmobApi.events.length)usedFields.push("events");if(!base.fotmobApi.shots.length&&fotmobApi.shots.length)usedFields.push("shots");if(!base.fotmobApi.lineups&&fotmobApi.lineups)usedFields.push("lineups")}
+  return {payload:{...base,teamStats,opponentTeamStats,players,fotmobApi},usedFields};
+};
+
+export const fotmobNeedsEspnSupplement=(snapshot:FotMobSocialsMatch)=>Boolean(!snapshot.fotmobApi||!snapshot.fotmobApi.shots.length||!snapshot.fotmobApi.events.length||!snapshot.fotmobApi.lineups||Object.values(snapshot.teamStats).some(value=>value===null)||Object.values(snapshot.opponentTeamStats).some(value=>value===null));
 
 const request=async(url:string,fetcher:typeof fetch)=>{let response:Response;try{response=await fetcher(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(15000)})}catch(error){throw new EspnError("ESPN is tijdelijk niet bereikbaar.",502,{cause:error})}if(!response.ok)throw new EspnError(`ESPN antwoordde met HTTP ${response.status}.`,502);try{return obj(await response.json())}catch(error){throw new EspnError("ESPN antwoordde geen geldige JSON.",502,{cause:error})}};
 const team=(value:any)=>obj(value?.team);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { importEspnMatch } from "../lib/espn-football";
+import { importEspnMatch, mergeEspnSupplement } from "../lib/espn-football";
 
 test("ESPN fallback normaliseert teamstats, spelers, events en bewaart ontbrekende shotcoords als leeg", async () => {
   const responses: Record<string, any> = {
@@ -13,4 +13,15 @@ test("ESPN fallback normaliseert teamstats, spelers, events en bewaart ontbreken
   assert.equal(result.payload.players.length, 1);
   assert.equal(result.payload.fotmobApi?.events.length, 1);
   assert.deepEqual(result.payload.fotmobApi?.shots, []);
+});
+
+test("ESPN vult uitsluitend ontbrekende vergelijkbare velden aan",()=>{
+  const base:any={teamStats:{shots:null,xg:1.2},opponentTeamStats:{shots:null,xg:.4},players:[{name:"Testspeler",shots:null,xg:.3}],fotmobApi:{source:"fotmob-api",matchId:1,fetchedAt:"",events:[{eventId:1}],shots:[],lineups:{homeTeam:{}}}};
+  const supplement:any={teamStats:{shots:28,xg:null},opponentTeamStats:{shots:9,xg:null},players:[{name:"Testspeler",shots:4,xg:null}],fotmobApi:{events:[{eventId:2}],shots:[{id:4}],lineups:{homeTeam:{players:[1]}}}};
+  const result=mergeEspnSupplement(base,supplement);
+  assert.equal(result.payload.teamStats.shots,28);
+  assert.equal(result.payload.teamStats.xg,1.2);
+  assert.equal(result.payload.players[0].shots,4);
+  assert.equal(result.payload.players[0].xg,.3);
+  assert.deepEqual(result.usedFields,["teamstats","playerstats","shots"]);
 });

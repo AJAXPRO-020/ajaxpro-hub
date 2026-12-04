@@ -7,7 +7,7 @@ export type SocialsMatchStatsSnapshot = FotMobSocialsMatch & {
   fixtureKey: string;
 };
 
-export type ProviderSnapshots = { sofascore?: SofaScoreSnapshot };
+export type ProviderSnapshots = { sofascore?: SofaScoreSnapshot; espn?: unknown };
 
 export const confirmedFotMobResult=(match:FotMobSocialsMatch["match"])=>{
   if(match.finished!==true||!Number.isInteger(match.homeScore)||!Number.isInteger(match.awayScore)
@@ -88,4 +88,8 @@ export const saveSofaScoreSnapshot=async(fixtureKey:string,snapshot:SofaScoreSna
   if(!row)throw new Error("FotMob-snapshot ontbreekt; SofaScore kan niet los worden opgeslagen.");
   await db()`UPDATE socials_match_stats_snapshots SET provider_snapshots=jsonb_set(COALESCE(provider_snapshots,'{}'::jsonb),'{sofascore}',${db().json(snapshot as any)}::jsonb,true),updated_at=now() WHERE fixture_key=${fixtureKey}`;
   return snapshot;
+};
+
+export const saveEspnSnapshot=async(fixtureKey:string,snapshot:unknown)=>{
+  await db()`UPDATE socials_match_stats_snapshots SET provider_snapshots=jsonb_set(COALESCE(provider_snapshots,'{}'::jsonb),'{espn}',${db().json(snapshot as any)}::jsonb,true),updated_at=now() WHERE fixture_key=${fixtureKey}`;
 };
