@@ -58,7 +58,11 @@ export const saveSocialsMatchStatsSnapshot=async(snapshot:SocialsMatchStatsSnaps
     const [existing]=await tx`SELECT snapshot FROM socials_match_stats_snapshots WHERE fixture_key=${fixtureKey} FOR UPDATE`;
     const existingSnapshot=existing?asSnapshot(fixtureKey,existing.snapshot):null;
     const preservedFotMobApi=normalized.fotmobApi??existingSnapshot?.fotmobApi;
-    const snapshotToSave=preservedFotMobApi?{...normalized,fotmobApi:preservedFotMobApi}:normalized;
+    const incomingIsIncomplete=!normalized.fotmobApi;
+    const existingIsComplete=Boolean(existingSnapshot?.fotmobApi?.lineups&&Array.isArray(existingSnapshot.fotmobApi.events)&&Array.isArray(existingSnapshot.fotmobApi.shots));
+    const snapshotToSave=incomingIsIncomplete&&existingIsComplete&&existingSnapshot
+      ? existingSnapshot
+      : preservedFotMobApi?{...normalized,fotmobApi:preservedFotMobApi}:normalized;
     const matchDate=new Date(snapshot.match.date??"");
     const kickoff=new Date(fixture.kickoff_at);
     if(!teamNamesMatch(String(snapshot.match.homeTeam??""),String(fixture.home_team??""))

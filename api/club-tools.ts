@@ -8,7 +8,10 @@ import { renderToolsGrid, toolsForSession } from "../lib/portal-tools.config";
 import { renderSocials } from "../api-impl/socials/index";
 import { loadSocialsMatchStats, SocialsMatchStatsError } from "../lib/socials-match-stats";
 import { loadProviderSnapshots, loadSocialsMatchStatsSnapshot, saveSofaScoreSnapshot, saveSocialsMatchStatsSnapshot } from "../lib/socials-stats-snapshots";
+import { loadProviderDiagnostics, saveProviderDiagnostics, type ProviderDiagnostic } from "../lib/provider-diagnostics";
 import { importSofaScoreMatch, SofaScoreError } from "../lib/sofascore-football";
+import { importEspnMatch, EspnError } from "../lib/espn-football";
+import { runSocialsRetry } from "../lib/socials-retry";
 import { loadSocialMatchdayFixtures } from "../lib/socials-match-context";
 import { loadSystemStatus, systemStatusMarkup } from "../lib/system-status";
 import { contentHubPost } from "../api-impl/content-hub/index";
@@ -29,6 +32,10 @@ async function get(request:Request){
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressGET(request);
+  if(view==="socials-match-stats-retry"){
+    if(request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`)return new Response("Unauthorized",{status:401});
+    return json(await runSocialsRetry());
+  }
   if(view==="ajax-vandaag"||view==="ajax-vandaag-media"){
     const staff=await getSessionWithPermission(request,permissions.staffAccess);
     const allowed=staff&&await getSessionWithPermission(request,permissions.toolsSocials);
@@ -63,7 +70,7 @@ async function get(request:Request){
     const allowed=await getSessionWithPermission(request,permissions.toolsSocials);
     if(!allowed)return json({error:"forbidden"},403);
     const fixtureKey=new URL(request.url).searchParams.get("fixture")??"";
-    try{const snapshot=await loadSocialsMatchStatsSnapshot(fixtureKey),providerSnapshots=await loadProviderSnapshots(fixtureKey);return snapshot?json({...snapshot,providerSnapshots,providerStatuses:{fotmob:"stored",sofascore:providerSnapshots.sofascore?"stored":"missing"}}):json({error:"Nog geen stats opgeslagen."},404);}
+    try{const snapshot=await loadSocialsMatchStatsSnapshot(fixtureKey),providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);return snapshot?json({...snapshot,providerSnapshots,providerDiagnostics,providerStatuses:{fotmob:"stored",sofascore:providerSnapshots.sofascore?"stored":"missing"}}):json({error:"Nog geen stats opgeslagen."},404);}
     catch(error){
       if(error instanceof SocialsMatchStatsError)return json({error:error.message},error.status);
       console.error("Unable to load normalized Socials match statistics",error);
@@ -143,22 +150,24 @@ export async function POST(request:Request){
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressPOST(request);
-  const session=await getSessionWithPermission(request,permissions.portalAccess);
-  if(!session)return new Response("Unauthorized",{status:401});
-  const staff=await getSessionWithPermission(request,permissions.staffAccess);
-  if(!staff)return new Response("Forbidden",{status:403});
+  const internalImport=view==="socials-match-stats-import-internal";
+  if(internalImport&&request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`)return new Response("Unauthorized",{status:401});
+  const session=internalImport?null:await getSessionWithPermission(request,permissions.portalAccess);
+  if(!internalImport&&!session)return new Response("Unauthorized",{status:401});
+  const staff=internalImport?null:await getSessionWithPermission(request,permissions.staffAccess);
+  if(!internalImport&&!staff)return new Response("Forbidden",{status:403});
   if(view==="socials-video"){
     const allowed=await getSessionWithPermission(request,permissions.toolsSocials);
     return allowed?handleVideo(request,allowed):json({error:"Geen toegang tot videogeneratie."},403);
   }
-  if(view!=="socials-match-stats-import")return new Response("Method not allowed",{status:405,headers:{Allow:"GET"}});
-  const allowed=await getSessionWithPermission(request,permissions.toolsSocials);
+  if(view!=="socials-match-stats-import"&&!internalImport)return new Response("Method not allowed",{status:405,headers:{Allow:"GET"}});
+  const allowed=internalImport||await getSessionWithPermission(request,permissions.toolsSocials);
   if(!allowed)return json({error:"forbidden"},403);
   let fixtureKey="";try{fixtureKey=String((await request.json())?.fixture??"")}catch{return json({error:"Ongeldige wedstrijd."},400)}
   try{
-    let stored=await loadSocialsMatchStatsSnapshot(fixtureKey),fotmobStatus:"success"|"stored"="stored";
+    const diagnostics:ProviderDiagnostic[]=[]; let stored=await loadSocialsMatchStatsSnapshot(fixtureKey),fotmobStatus:"success"|"stored"="stored";
     try{
-      const imported=await loadSocialsMatchStats(fixtureKey);
+      const imported=await loadSocialsMatchStats(fixtureKey,{onDiagnostic:diagnostic=>diagnostics.push(diagnostic)});
       await saveSocialsMatchStatsSnapshot(imported);
       stored=await loadSocialsMatchStatsSnapshot(fixtureKey);
       if(!stored||stored.match.fotmobId!==imported.match.fotmobId||stored.players.length!==imported.players.length)throw new SocialsMatchStatsError("Stats opgehaald, maar opslag kon niet worden bevestigd.",500);
@@ -167,13 +176,20 @@ export async function POST(request:Request){
       if(!stored)throw error;
       console.warn("FotMob import unavailable; using stored snapshot",error instanceof Error?error.name:"unknown");
     }
+    if(stored&&!stored.fotmobApi){
+      try{
+        const fixture=(await loadSocialMatchdayFixtures()).find(candidate=>candidate.fixture_key===fixtureKey);
+        if(fixture){const espn=await importEspnMatch(fixture),fallback={...espn.payload,fixtureKey,match:{...espn.payload.match,fotmobId:stored.match.fotmobId,homeTeam:stored.match.homeTeam,awayTeam:stored.match.awayTeam}};await saveSocialsMatchStatsSnapshot(fallback);stored=await loadSocialsMatchStatsSnapshot(fixtureKey);}
+      }catch(error){console.warn("ESPN fallback unavailable",error instanceof EspnError?error.message:error instanceof Error?error.name:"unknown")}
+    }
     let sofaScoreError:string|null=null;
     try{
       const fixture=(await loadSocialMatchdayFixtures()).find(candidate=>candidate.fixture_key===fixtureKey);
-      if(fixture)await saveSofaScoreSnapshot(fixtureKey,await importSofaScoreMatch(fixture));
+      if(fixture)await saveSofaScoreSnapshot(fixtureKey,await importSofaScoreMatch(fixture,{onDiagnostic:diagnostic=>diagnostics.push(diagnostic)}));
     }catch(error){sofaScoreError=error instanceof SofaScoreError?error.message:"SofaScore-import mislukt.";console.warn("SofaScore enrichment unavailable",error instanceof Error?error.name:"unknown")}
-    const providerSnapshots=await loadProviderSnapshots(fixtureKey);
-    return json({...stored,providerSnapshots,providerWarnings:sofaScoreError?[sofaScoreError]:[],providerStatuses:{fotmob:fotmobStatus,sofascore:sofaScoreError?(providerSnapshots.sofascore?"stored":"unavailable"):"success"}});
+    await saveProviderDiagnostics(fixtureKey,diagnostics);
+    const providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);
+    return json({...stored,providerSnapshots,providerDiagnostics,providerWarnings:sofaScoreError?[sofaScoreError]:[],providerStatuses:{fotmob:fotmobStatus,sofascore:sofaScoreError?(providerSnapshots.sofascore?"stored":"unavailable"):"success"}});
   }
   catch(error){
     if(error instanceof SocialsMatchStatsError)return json({error:error.message},error.status);
