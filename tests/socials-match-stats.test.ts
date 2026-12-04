@@ -71,6 +71,7 @@ test("rendert precies één handmatige Data ophalen-actie voor de bestaande cont
   assert.match(html,/data-socials-provider-status/);
   assert.match(html,/data-provider="fotmob"/);
   assert.match(html,/data-provider="sofascore"/);
+  assert.match(html,/data-provider="espn"/);
 });
 
 test("statusoverzicht en kaartbeschikbaarheid blijven provider-onafhankelijk",()=>{
@@ -83,6 +84,7 @@ test("statusoverzicht en kaartbeschikbaarheid blijven provider-onafhankelijk",()
   assert.match(main,/Actueel opgehaald/);
   assert.match(main,/Eerder opgeslagen data beschikbaar/);
   assert.match(main,/Niet beschikbaar na ophalen/);
+  assert.match(main,/Niet gebruikt als fallback/);
   assert.match(main,/Nog niet beschikbaar · gegevens ontbreken/);
   assert.match(main,/Alle statistieken beschikbaar/);
   assert.match(main,/providersReady/);

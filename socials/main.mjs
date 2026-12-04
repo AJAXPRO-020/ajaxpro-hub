@@ -44,10 +44,10 @@ if(root){
       lineups:Boolean(lineups?.homeTeam||lineups?.awayTeam),events:Array.isArray(api?.events)&&api.events.length>0};
   };
   const renderProviderStatus=payload=>{
-    const statuses=payload?.providerStatuses??{},warnings=Array.isArray(payload?.providerWarnings)?payload.providerWarnings:[];
+    const statuses=payload?.providerStatuses??{},details=payload?.providerDetails??{},warnings=Array.isArray(payload?.providerWarnings)?payload.providerWarnings:[];
     root.querySelectorAll("[data-socials-provider-status] [data-provider]").forEach(item=>{
-      const provider=item.dataset.provider,state=statuses[provider]??"missing",label=state==="success"?"Actueel opgehaald":state==="stored"?"Eerder opgeslagen data beschikbaar":state==="partial"?"Gedeeltelijk beschikbaar":state==="unavailable"?"Niet beschikbaar":"Nog niet opgehaald";
-      item.dataset.state=state;item.querySelector("b").textContent=state==="success"||state==="stored"||state==="partial"?"✓":"—";item.querySelector("small").textContent=provider==="sofascore"&&warnings.length&&state==="unavailable"?"Niet beschikbaar na ophalen":label;
+      const provider=item.dataset.provider,state=statuses[provider]??"missing",label=state==="success"?"Actueel opgehaald":state==="stored"?"Eerder opgeslagen data beschikbaar":state==="partial"?"Gedeeltelijk beschikbaar":state==="unavailable"?"Niet beschikbaar":provider==="espn"?"Niet gebruikt als fallback":"Geen opgeslagen data";
+      item.dataset.state=state;item.querySelector("b").textContent=state==="success"||state==="stored"||state==="partial"?"✓":"—";item.querySelector("small").textContent=provider==="sofascore"&&warnings.length&&state==="unavailable"?"Niet beschikbaar na ophalen":details[provider]??label;
     });
   };
   const renderGlobalDataStatus=()=>{
@@ -67,7 +67,7 @@ if(root){
       ["Wedstrijdgebeurtenissen",states.events?"available":states.matchStats?"missing":"pending",states.events?"FotMob API":played?"Geen gebeurtenissen opgeslagen":"nog niet gespeeld"],
     ];
     formatStatus.replaceChildren(...sources.map(([label,state,detail])=>{const item=document.createElement("span");item.dataset.state=state;item.innerHTML=`<b aria-hidden="true">${state==="available"?"✓":"—"}</b><span>${label}</span><small>${detail}</small>`;return item}));
-    const fetchButton=root.querySelector("[data-socials-stats-fetch]"),fixturePlayed=Boolean(fixture&&new Date(fixture.kickoff_at).getTime()<=Date.now()),providerItems=[...root.querySelectorAll("[data-socials-provider-status] [data-provider]")],providersReady=providerItems.length===2&&providerItems.every(item=>["success","stored","partial"].includes(item.dataset.state)),allAvailable=sources.every(([,state])=>state==="available")&&providersReady;
+    const fetchButton=root.querySelector("[data-socials-stats-fetch]"),fixturePlayed=Boolean(fixture&&new Date(fixture.kickoff_at).getTime()<=Date.now()),providerItems=[...root.querySelectorAll("[data-socials-provider-status] [data-provider]")],providersReady=providerItems.filter(item=>item.dataset.provider!=="espn").every(item=>["success","stored","partial"].includes(item.dataset.state)),allAvailable=sources.every(([,state])=>state==="available")&&providersReady;
     if(fetchButton){const loading=statsState==="loading",v2=root.hasAttribute('data-socials-v2');fetchButton.hidden=!fixturePlayed;fetchButton.disabled=!fixturePlayed||loading||(!v2&&allAvailable);fetchButton.setAttribute("aria-disabled",String(fetchButton.disabled));fetchButton.textContent=loading?"Statistieken verversen…":allAvailable?"Alle statistieken beschikbaar":"Statistieken verversen"}
     formats.forEach(({definition,controller})=>{const button=root.querySelector(`[data-format-id="${definition.id}"]`),note=button?.querySelector("[data-format-availability]"),states=controller.getRequirementStatus?.()??{};if(!note||definition.availability==="planned")return;const ready=definition.requirements.every(requirement=>Boolean(states[requirement]));note.hidden=ready;note.textContent=ready?"":"Nog niet beschikbaar · gegevens ontbreken";button.dataset.dataReady=String(ready)});
   };
