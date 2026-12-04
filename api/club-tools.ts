@@ -7,10 +7,10 @@ import { errorPage, page, pageHeader } from "../lib/motm-view";
 import { renderToolsGrid, toolsForSession } from "../lib/portal-tools.config";
 import { renderSocials } from "../api-impl/socials/index";
 import { loadSocialsMatchStats, SocialsMatchStatsError } from "../lib/socials-match-stats";
-import { loadProviderSnapshots, loadSocialsMatchStatsSnapshot, saveSofaScoreSnapshot, saveSocialsMatchStatsSnapshot } from "../lib/socials-stats-snapshots";
+import { loadProviderSnapshots, loadSocialsMatchStatsSnapshot, saveEspnSnapshot, saveSofaScoreSnapshot, saveSocialsMatchStatsSnapshot } from "../lib/socials-stats-snapshots";
 import { loadProviderDiagnostics, saveProviderDiagnostics, type ProviderDiagnostic } from "../lib/provider-diagnostics";
 import { importSofaScoreMatch, SofaScoreError } from "../lib/sofascore-football";
-import { importEspnMatch, EspnError } from "../lib/espn-football";
+import { fotmobNeedsEspnSupplement, importEspnMatch, mergeEspnSupplement, EspnError } from "../lib/espn-football";
 import { runSocialsRetry } from "../lib/socials-retry";
 import { loadSocialMatchdayFixtures } from "../lib/socials-match-context";
 import { loadSystemStatus, systemStatusMarkup } from "../lib/system-status";
@@ -70,7 +70,7 @@ async function get(request:Request){
     const allowed=await getSessionWithPermission(request,permissions.toolsSocials);
     if(!allowed)return json({error:"forbidden"},403);
     const fixtureKey=new URL(request.url).searchParams.get("fixture")??"";
-    try{const snapshot=await loadSocialsMatchStatsSnapshot(fixtureKey),providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);if(!snapshot)return json({error:"Nog geen stats opgeslagen."},404);const api=snapshot.fotmobApi,providerSource=(api as any)?.source,fotmobState=api?(api.shots.length>0&&api.events.length>0&&Boolean(api.lineups)?"stored":"partial"):"missing";return json({...snapshot,providerSnapshots,providerDiagnostics,providerStatuses:{fotmob:fotmobState,sofascore:providerSnapshots.sofascore?"stored":"missing",espn:providerSource==="espn"?"partial":"missing"},providerDetails:{fotmob:fotmobState==="partial"?"Gedeeltelijk: opstellingen, gebeurtenissen en spelersdata; geen bruikbare shotcoördinaten.":"Volledig opgeslagen voor de beschikbare FotMob-velden.",sofascore:providerSnapshots.sofascore?"Aanvullende data opgeslagen.":"Geen data opgeslagen.",espn:providerSource==="espn"?"Gedeeltelijke fallback: teamstats, opstellingen en gebeurtenissen.":"Niet gebruikt; FotMob leverde al een basis-snapshot."}});}
+    try{const snapshot=await loadSocialsMatchStatsSnapshot(fixtureKey),providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);if(!snapshot)return json({error:"Nog geen stats opgeslagen."},404);const api=snapshot.fotmobApi,providerSource=(api as any)?.source,fotmobState=api?(api.shots.length>0&&api.events.length>0&&Boolean(api.lineups)?"stored":"partial"):"missing",espnState=providerSnapshots.espn?"partial":"missing";return json({...snapshot,providerSnapshots,providerDiagnostics,providerStatuses:{fotmob:fotmobState,sofascore:providerSnapshots.sofascore?"stored":"missing",espn:espnState},providerDetails:{fotmob:fotmobState==="partial"?"Gedeeltelijk: opstellingen, gebeurtenissen en spelersdata; geen bruikbare shotcoördinaten.":"Volledig opgeslagen voor de beschikbare FotMob-velden.",sofascore:providerSnapshots.sofascore?"Aanvullende data opgeslagen.":"Geen data opgeslagen.",espn:providerSnapshots.espn?"Gedeeltelijke aanvulling gebruikt voor ontbrekende team- of spelersvelden.":providerSource==="espn"?"Gedeeltelijke fallback opgeslagen.":"Niet gebruikt; FotMob leverde al een basis-snapshot."}});}
     catch(error){
       if(error instanceof SocialsMatchStatsError)return json({error:error.message},error.status);
       console.error("Unable to load normalized Socials match statistics",error);
@@ -176,10 +176,10 @@ export async function POST(request:Request){
       if(!stored)throw error;
       console.warn("FotMob import unavailable; using stored snapshot",error instanceof Error?error.name:"unknown");
     }
-    if(stored&&!stored.fotmobApi){
+    if(stored&&fotmobNeedsEspnSupplement(stored)){
       try{
         const fixture=(await loadSocialMatchdayFixtures()).find(candidate=>candidate.fixture_key===fixtureKey);
-        if(fixture){const espn=await importEspnMatch(fixture),fallback={...espn.payload,fixtureKey,match:{...espn.payload.match,fotmobId:stored.match.fotmobId,homeTeam:stored.match.homeTeam,awayTeam:stored.match.awayTeam}};await saveSocialsMatchStatsSnapshot(fallback);stored=await loadSocialsMatchStatsSnapshot(fixtureKey);}
+        if(fixture){const espn=await importEspnMatch(fixture),merged=mergeEspnSupplement(stored,espn.payload);if(merged.usedFields.length){await saveSocialsMatchStatsSnapshot({...merged.payload,fixtureKey});await saveEspnSnapshot(fixtureKey,{...espn,usedFields:merged.usedFields});stored=await loadSocialsMatchStatsSnapshot(fixtureKey);}}
       }catch(error){console.warn("ESPN fallback unavailable",error instanceof EspnError?error.message:error instanceof Error?error.name:"unknown")}
     }
     let sofaScoreError:string|null=null;
