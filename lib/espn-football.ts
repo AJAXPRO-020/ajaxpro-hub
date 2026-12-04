@@ -32,7 +32,7 @@ export const mergeEspnSupplement=(base:FotMobSocialsMatch,espn:FotMobSocialsMatc
   return {payload:{...base,teamStats,opponentTeamStats,players,fotmobApi},usedFields};
 };
 
-export const fotmobNeedsEspnSupplement=(snapshot:FotMobSocialsMatch)=>Boolean(!snapshot.fotmobApi||!snapshot.fotmobApi.shots.length||!snapshot.fotmobApi.events.length||!snapshot.fotmobApi.lineups||Object.values(snapshot.teamStats).some(value=>value===null)||Object.values(snapshot.opponentTeamStats).some(value=>value===null));
+export const fotmobNeedsEspnSupplement=(snapshot:FotMobSocialsMatch)=>Boolean(!snapshot.fotmobApi||!snapshot.fotmobApi.shots.length||!snapshot.fotmobApi.events.length||!snapshot.fotmobApi.lineups||Object.values(snapshot.teamStats).some(value=>value===null)||Object.values(snapshot.opponentTeamStats).some(value=>value===null)||snapshot.players.some(player=>player.xg===null||player.xa===null));
 
 const request=async(url:string,fetcher:typeof fetch)=>{let response:Response;try{response=await fetcher(url,{headers:{accept:"application/json"},signal:AbortSignal.timeout(15000)})}catch(error){throw new EspnError("ESPN is tijdelijk niet bereikbaar.",502,{cause:error})}if(!response.ok)throw new EspnError(`ESPN antwoordde met HTTP ${response.status}.`,502);try{return obj(await response.json())}catch(error){throw new EspnError("ESPN antwoordde geen geldige JSON.",502,{cause:error})}};
 const team=(value:any)=>obj(value?.team);
