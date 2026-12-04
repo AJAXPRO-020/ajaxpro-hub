@@ -46,7 +46,7 @@ if(root){
   const renderProviderStatus=payload=>{
     const statuses=payload?.providerStatuses??{},details=payload?.providerDetails??{},warnings=Array.isArray(payload?.providerWarnings)?payload.providerWarnings:[];
     root.querySelectorAll("[data-socials-provider-status] [data-provider]").forEach(item=>{
-      const provider=item.dataset.provider,state=statuses[provider]??"missing",label=state==="success"?"Actueel opgehaald":state==="stored"?"Eerder opgeslagen data beschikbaar":state==="partial"?"Gedeeltelijk beschikbaar":state==="unavailable"?"Niet beschikbaar":provider==="espn"?"Niet gebruikt als fallback":"Geen opgeslagen data";
+      const provider=item.dataset.provider,state=statuses[provider]??"missing",label=state==="success"?"Actueel opgehaald":state==="stored"?"Eerder opgeslagen data beschikbaar":state==="partial"?"Gedeeltelijk beschikbaar":state==="success_no_additions"?"Opgehaald; niets aanvullends":state==="unavailable"?"Ophalen mislukt":state==="not_requested"?"Niet aangeroepen":provider==="espn"?"Niet aangeroepen":"Geen opgeslagen data";
       item.dataset.state=state;item.querySelector("b").textContent=state==="success"||state==="stored"||state==="partial"?"✓":"—";item.querySelector("small").textContent=provider==="sofascore"&&warnings.length&&state==="unavailable"?"Niet beschikbaar na ophalen":details[provider]??label;
     });
   };

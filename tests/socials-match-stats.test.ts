@@ -84,7 +84,7 @@ test("statusoverzicht en kaartbeschikbaarheid blijven provider-onafhankelijk",()
   assert.match(main,/Actueel opgehaald/);
   assert.match(main,/Eerder opgeslagen data beschikbaar/);
   assert.match(main,/Niet beschikbaar na ophalen/);
-  assert.match(main,/Niet gebruikt als fallback/);
+  assert.match(main,/Niet aangeroepen/);
   assert.match(main,/Nog niet beschikbaar · gegevens ontbreken/);
   assert.match(main,/Alle statistieken beschikbaar/);
   assert.match(main,/providersReady/);
