@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Session } from "../lib/discord-auth";
 import type { FotMobSocialsMatch } from "../lib/fotmob-socials-parser";
-import { renderSocials } from "../api-impl/socials/index";
+import { renderSocials, selectInitialSocialFixture } from "../api-impl/socials/index";
 import { loadSocialsMatchStats, SocialsMatchStatsError } from "../lib/socials-match-stats";
 import type { SocialMatchdayFixture } from "../lib/socials-match-context";
 import { confirmedFotMobResult } from "../lib/socials-stats-snapshots";
@@ -16,6 +16,14 @@ const normalized:FotMobSocialsMatch={
   opponentTeamStats:{possession:35,xg:.92,xgot:.72,shots:8,shotsOnTarget:4,corners:3,passes:332,accuratePasses:272,passAccuracy:81.9,bigChances:1,fouls:5,yellowCards:1,redCards:0},
   players:[{fotmobId:298448,optaId:109065,name:"Davy Klaassen",minutes:32,goals:1,assists:0,xg:.66,xa:null,xgot:.99,shots:2,shotsOnTarget:1,chancesCreated:0,passes:13,accuratePasses:10,passAccuracy:76.9,tackles:0,interceptions:0,recoveries:1,groundDuelsWon:null,aerialDuelsWon:0,duelsWon:null,rating:7.35}],
 };
+
+test("selecteert de meest recente gespeelde wedstrijd met opgeslagen stats",()=>{
+  const older={...fixture,fixture_key:"older",kickoff_at:"2026-09-10T18:00:00.000Z"};
+  const newer={...fixture,fixture_key:"newer",kickoff_at:"2026-12-03T20:00:00.000Z"};
+  const upcoming={...fixture,fixture_key:"upcoming",kickoff_at:"2099-12-03T20:00:00.000Z"};
+  const selected=selectInitialSocialFixture([older,newer,upcoming],new Set([older.fixture_key,newer.fixture_key]),Date.parse("2026-12-04T08:00:00Z"));
+  assert.equal(selected?.fixture_key,"newer");
+});
 
 test("alleen een expliciet afgeronde FotMob-snapshot bevestigt de eindstand",()=>{
   assert.deepEqual(confirmedFotMobResult(normalized.match),{homeScore:1,awayScore:5});
@@ -63,6 +71,7 @@ test("rendert precies één handmatige Data ophalen-actie voor de bestaande cont
   assert.match(html,/data-socials-provider-status/);
   assert.match(html,/data-provider="fotmob"/);
   assert.match(html,/data-provider="sofascore"/);
+  assert.match(html,/data-provider="espn"/);
 });
 
 test("statusoverzicht en kaartbeschikbaarheid blijven provider-onafhankelijk",()=>{
@@ -75,6 +84,7 @@ test("statusoverzicht en kaartbeschikbaarheid blijven provider-onafhankelijk",()
   assert.match(main,/Actueel opgehaald/);
   assert.match(main,/Eerder opgeslagen data beschikbaar/);
   assert.match(main,/Niet beschikbaar na ophalen/);
+  assert.match(main,/Niet aangeroepen/);
   assert.match(main,/Nog niet beschikbaar · gegevens ontbreken/);
   assert.match(main,/Alle statistieken beschikbaar/);
   assert.match(main,/providersReady/);
