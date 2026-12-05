@@ -14,6 +14,7 @@ export const parsePodcastFeed = (xml: string): PodcastItem[] => [...xml.matchAll
   return { guid: tag(x, 'guid') || attr(x, 'enclosure', 'url'), title, description: tag(x, 'description'), publishedAt: published && Number.isFinite(Date.parse(published)) ? new Date(published) : null, imageUrl: attr(x, 'itunes:image', 'href') || attr(x, 'image', 'href') || null, url: attr(x, 'enclosure', 'url') || link, spotifyUrl: null, type: classify(title) };
 }).filter(x => x.guid && x.title);
 const normalize = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const shortDescription = (value: string) => { const clean = strip(value); const cutoff = clean.search(/(?:🍻|📢|Alles van AjaxPro:|Deze podcast is een onderdeel)/u); const base = cutoff > 80 ? clean.slice(0, cutoff).trim() : clean; return base.length > 280 ? `${base.slice(0, 277).replace(/\s+\S*$/, '')}…` : base; };
 // Retained for existing local test tooling; ILVY is the production link source.
 let tokenCache: { value: string; expires: number } | null = null;
 export const spotifyEpisode = async (item: PodcastItem) => {
@@ -66,7 +67,7 @@ export const fetchIlvyEpisodes = async (fetchJson: (url: string) => Promise<unkn
 };
 const makeEmbed = (i: IlvyEpisode, metadata: PodcastItem | undefined): DiscordEmbed => ({
   title: `Nieuwe aflevering · AjaxPro ${i.type === 'matchday' ? 'Matchday' : 'Café'}`,
-  description: [i.title, metadata?.description?.slice(0, 900), `[Luister op Spotify](${i.spotifyUrl}) · [Luister via Apple Podcasts](${i.appleUrl})`].filter(Boolean).join('\n\n'),
+  description: [i.title, metadata?.description ? shortDescription(metadata.description) : '', `[Luister op Spotify](${i.spotifyUrl}) · [Luister via Apple Podcasts](${i.appleUrl})`].filter(Boolean).join('\n\n'),
   url: i.spotifyUrl ?? undefined, color: 0xA50324,
   image: metadata?.imageUrl ? { url: metadata.imageUrl } : undefined,
   footer: { text: 'AjaxPro · Nieuwe podcastaflevering' },
@@ -112,9 +113,12 @@ export const runPodcastCheck = async (force = false, fetchFeed: (url: string) =>
       if (!settings.enabled) continue;
       try {
         const podcastName = `AjaxPro ${episode.type === 'matchday' ? 'Matchday' : 'Café'}`;
-        const announcement = typeof settings.template?.announcement === 'string' ? settings.template.announcement : 'Nieuwe aflevering van {podcast}: {titel}';
-        const text = announcement.replaceAll('{podcast}', podcastName).replaceAll('{titel}', episode.title).slice(0, 2000);
-        const result = await publishDiscord({ idempotencyKey: `podcast:${episode.id}`, sourceType: 'podcast', sourceId: episode.id, text: text.trim() || `Nieuwe aflevering van ${podcastName}: ${episode.title}`, embeds: [makeEmbed(episode, metadata)], allowedMentions: { parse: [] }, actorDiscordUserId: 'system:podcast' });
+        const announcementTemplate = typeof settings.template?.announcement === 'string' ? settings.template.announcement : 'Nieuwe aflevering van {podcast}: {titel}';
+        const description = metadata?.description ? shortDescription(metadata.description) : '';
+        const announcement = announcementTemplate.includes('{omschrijving}') ? announcementTemplate : `${announcementTemplate}\n\n{omschrijving}`;
+        const body = announcement.replaceAll('{podcast}', podcastName).replaceAll('{titel}', episode.title).replaceAll('{omschrijving}', description).replace(/^@everyone\s*/i, '').trim();
+        const text = `@everyone\n${(body || `Nieuwe aflevering van ${podcastName}: ${episode.title}`).slice(0, 2000)}`;
+        const result = await publishDiscord({ idempotencyKey: `podcast:${episode.id}`, sourceType: 'podcast', sourceId: episode.id, text, embeds: [makeEmbed(episode, metadata)], allowedMentions: { parse: ['everyone'] }, actorDiscordUserId: 'system:podcast' });
         if (result.status === 'sent' || result.status === 'already_sent') await sql`UPDATE podcast_episodes SET publication_status='sent',published_at_discord=COALESCE(published_at_discord,now()),error=NULL,updated_at=now() WHERE guid=${guid}`;
         else if (result.status === 'failed' || result.status === 'unknown') await sql`UPDATE podcast_episodes SET publication_status='failed',error=${result.error},updated_at=now() WHERE guid=${guid}`;
       } catch (error) {
