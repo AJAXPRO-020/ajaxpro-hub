@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { allowedByRobots, sitemapLinks, dueLocalHour, daytimeLocalHour, mergeCandidates, parseAjaxArticle, type Fixture } from '../lib/press-conferences';
-import { verifyPressSchedulerRequest } from '../lib/press-scheduler-auth';
+import { verifyPressSchedulerRequest, verifySocialsSchedulerRequest } from '../lib/press-scheduler-auth';
 const fixtures: Fixture[] = [{fixture_key:'ajax-atalanta',home_team:'Ajax',away_team:'Atalanta',kickoff_at:'2026-10-22T19:00:00Z'}];
 test('official article yields one dated match without invented time',()=>{
  const html='<h1>Ajax werkt toe naar Atalanta</h1><main>Na afloop van de training vond de persconferentie plaats. Datum: 21.10.2026</main>';
@@ -56,17 +56,20 @@ test('robots disallow and more specific allow',()=>{
 });
 test('Cloudflare cron signs only the press endpoint; stale and wrong signatures fail',async()=>{
  const config=readFileSync(new URL('../cloudflare/press-conferences/wrangler.toml',import.meta.url),'utf8');
- assert.match(config,/crons\s*=\s*\["7 \* \* \* \*"\]/);
+ assert.match(config,/crons\s*=\s*\["\*\/15 \* \* \* \*"\]/);
  const worker=(await import('../cloudflare/press-conferences/worker.mjs')).default;
  const secret='press-conference-local-test-secret-0123456789';
  const before=globalThis.fetch;
  let calls=0;
  globalThis.fetch=async (input,init)=>{
    calls++;
-   assert.equal(String(input),'https://ajaxpro.fans/api/press-conferences?action=check');
+   assert.match(String(input),/^https:\/\/ajaxpro\.fans\/api\/(press-conferences\?action=check|club-tools\?view=socials-match-stats-retry)$/);
    const request=new Request(String(input),init);
-   assert.equal(verifyPressSchedulerRequest(request,Math.floor(Date.now()/1000),secret),true);
-   assert.equal(verifyPressSchedulerRequest(new Request('https://ajaxpro.fans/api/press-conferences?view=press-conferences&action=check',{headers:request.headers}),Math.floor(Date.now()/1000),secret),true);
+   const isSocials=String(input).includes('socials-match-stats-retry');
+   assert.equal(isSocials?verifySocialsSchedulerRequest(request,Math.floor(Date.now()/1000),secret):verifyPressSchedulerRequest(request,Math.floor(Date.now()/1000),secret),true);
+   if(isSocials) assert.equal(verifySocialsSchedulerRequest(new Request('https://ajaxpro.fans/api/club-tools?view=socials-match-stats-retry',{headers:request.headers}),Math.floor(Date.now()/1000),secret),true);
+   else assert.equal(verifyPressSchedulerRequest(new Request('https://ajaxpro.fans/api/press-conferences?view=press-conferences&action=check',{headers:request.headers}),Math.floor(Date.now()/1000),secret),true);
+   if(isSocials) return Response.json({status:'not-due',count:0});
    assert.equal(verifyPressSchedulerRequest(new Request('https://ajaxpro.fans/api/press-conferences?view=socials&action=check',{headers:request.headers}),Math.floor(Date.now()/1000),secret),false);
    assert.equal(verifyPressSchedulerRequest(new Request('https://ajaxpro.fans/api/club-tools?view=press-conferences&action=check',{headers:request.headers}),Math.floor(Date.now()/1000),secret),true);
    assert.equal(verifyPressSchedulerRequest(new Request('https://ajaxpro.fans/api/club-tools?view=press-conferences&action=check&view=press-conferences',{headers:request.headers}),Math.floor(Date.now()/1000),secret),true);
@@ -75,7 +78,7 @@ test('Cloudflare cron signs only the press endpoint; stale and wrong signatures 
    assert.equal(verifyPressSchedulerRequest(request,Math.floor(Date.now()/1000)+301,secret),false);
    return Response.json({status:'not-due',count:0});
  };
- try { await worker.scheduled({}, {PRESS_SCHEDULER_SECRET:secret}); assert.equal(calls,1); }
+ try { await worker.scheduled({}, {PRESS_SCHEDULER_SECRET:secret}); assert.equal(calls,2); }
  finally {globalThis.fetch=before;}
  const timestamp=String(Math.floor(Date.now()/1000));
  const wrong=createHmac('sha256','different-secret-01234567890123456789').update(`${timestamp}\nGET\n/api/press-conferences?action=check`).digest('hex');
