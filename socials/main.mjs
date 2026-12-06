@@ -45,6 +45,8 @@ if(root){
   };
   const renderProviderStatus=payload=>{
     const statuses=payload?.providerStatuses??{},details=payload?.providerDetails??{},warnings=Array.isArray(payload?.providerWarnings)?payload.providerWarnings:[];
+    const retry=root.querySelector("[data-socials-auto-retry]"),auto=payload?.autoRetry;
+    if(retry&&auto)retry.textContent=auto.active&&auto.nextAt?`Automatische controle gepland rond ${new Date(auto.nextAt).toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})}.`:auto.reason||"";
     root.querySelectorAll("[data-socials-provider-status] [data-provider]").forEach(item=>{
       const provider=item.dataset.provider,state=statuses[provider]??"missing",label=state==="success"?"Actueel opgehaald":state==="stored"?"Eerder opgeslagen data beschikbaar":state==="partial"?"Gedeeltelijk beschikbaar":state==="success_no_additions"?"Opgehaald; niets aanvullends":state==="unavailable"?"Ophalen mislukt":state==="not_requested"?"Niet aangeroepen":provider==="espn"?"Niet aangeroepen":"Geen opgeslagen data";
       item.dataset.state=state;item.querySelector("b").textContent=state==="success"||state==="stored"||state==="partial"?"✓":"—";item.querySelector("small").textContent=provider==="sofascore"&&warnings.length&&state==="unavailable"?"Niet beschikbaar na ophalen":details[provider]??label;
