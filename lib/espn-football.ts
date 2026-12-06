@@ -39,15 +39,18 @@ const team=(value:any)=>obj(value?.team);
 const name=(value:any)=>String(value?.displayName??value?.shortDisplayName??"").trim()||null;
 const side=(competition:any,homeAway:"home"|"away")=>obj(arr(competition?.competitors).find(x=>x?.homeAway===homeAway));
 
-export const importEspnMatch=async(fixture:Pick<SocialMatchdayFixture,"home_team"|"away_team"|"kickoff_at">,options:{fetcher?:typeof fetch;now?:()=>Date}={}):Promise<EspnSnapshot>=>{
+export const importEspnMatch=async(fixture:Pick<SocialMatchdayFixture,"home_team"|"away_team"|"kickoff_at">&Partial<Pick<SocialMatchdayFixture,"competition">>,options:{fetcher?:typeof fetch;now?:()=>Date}={}):Promise<EspnSnapshot>=>{
   const date=new Date(fixture.kickoff_at).toISOString().slice(0,10).replaceAll("-","");
   const fetcher=options.fetcher??fetch;
-  const scoreboard=`${ORIGIN}/ned.cup/scoreboard?dates=${date}`;
+  const competitionName=String(fixture.competition??"").toLowerCase();
+  const league=competitionName.includes("eredivisie")?"ned.1":competitionName.includes("knvb")||competitionName.includes("beker")?"ned.cup":null;
+  if(!league)throw new EspnError("ESPN heeft geen gekoppelde competitie voor deze wedstrijd.",404);
+  const scoreboard=`${ORIGIN}/${league}/scoreboard?dates=${date}`;
   const listing=await request(scoreboard,fetcher);
   const candidates=arr(listing.events).filter(event=>name(team(event?.competitions?.[0]?.competitors?.find((x:any)=>x.homeAway==='home')))?.includes(fixture.home_team));
   const event=candidates.find((candidate:any)=>{const c=obj(candidate.competitions?.[0]);return name(team(side(c,"home")))?.includes(fixture.home_team)&&name(team(side(c,"away")))?.includes(fixture.away_team)})??candidates[0];
   if(!event?.id)throw new EspnError("ESPN-wedstrijd niet gevonden.",404);
-  const endpoint=`${ORIGIN}/ned.cup/summary?event=${encodeURIComponent(event.id)}`;
+  const endpoint=`${ORIGIN}/${league}/summary?event=${encodeURIComponent(event.id)}`;
   const summary=await request(endpoint,fetcher),competition=obj(summary.header?.competitions?.[0]),home=side(competition,"home"),away=side(competition,"away");
   const stats=(teamRow:any)=>{const rows=arr(teamRow?.statistics);const passes=stat(rows,"totalPasses"),accurate=stat(rows,"accuratePasses");return {possession:stat(rows,"possessionPct"),xg:null,xgot:null,shots:stat(rows,"totalShots"),shotsOnTarget:stat(rows,"shotsOnTarget"),corners:stat(rows,"wonCorners"),passes,accuratePasses:accurate,passAccuracy:passes&&accurate!==null?Math.round(accurate/passes*1000)/10:null,bigChances:null,fouls:stat(rows,"foulsCommitted"),yellowCards:stat(rows,"yellowCards"),redCards:stat(rows,"redCards")}};
   const homeStats=stats(arr(summary.boxscore?.teams).find((x:any)=>x.homeAway==='home')),awayStats=stats(arr(summary.boxscore?.teams).find((x:any)=>x.homeAway==='away'));
