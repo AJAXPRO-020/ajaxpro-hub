@@ -189,7 +189,9 @@ export async function POST(request:Request){
     }catch(error){sofaScoreError=error instanceof SofaScoreError?error.message:"SofaScore-import mislukt.";console.warn("SofaScore enrichment unavailable",error instanceof Error?error.name:"unknown")}
     await saveProviderDiagnostics(fixtureKey,diagnostics);
     const providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);
-    return json({...stored,providerSnapshots,providerDiagnostics,providerWarnings:sofaScoreError?[sofaScoreError]:[],providerStatuses:{fotmob:fotmobStatus,sofascore:sofaScoreError?(providerSnapshots.sofascore?"stored":"unavailable"):"success"}});
+    const espnRecord:any=providerSnapshots.espn;
+    const espnStatus=!espnRecord?"not_requested":espnRecord.status==="failed"?"unavailable":Array.isArray(espnRecord.usedFields)&&espnRecord.usedFields.length?"partial":"success_no_additions";
+    return json({...stored,providerSnapshots,providerDiagnostics,providerWarnings:sofaScoreError?[sofaScoreError]:[],providerStatuses:{fotmob:fotmobStatus,sofascore:sofaScoreError?(providerSnapshots.sofascore?"stored":"unavailable"):"success",espn:espnStatus},providerDetails:{espn:espnStatus==="partial"?`Opgehaald; aangevuld: ${espnRecord.usedFields.join(", ")}.`:espnStatus==="success_no_additions"?"Opgehaald; geen aanvullende vergelijkbare gegevens beschikbaar.":espnStatus==="unavailable"?"Ophalen mislukt.":"Niet aangeroepen."}});
   }
   catch(error){
     if(error instanceof SocialsMatchStatsError)return json({error:error.message},error.status);
