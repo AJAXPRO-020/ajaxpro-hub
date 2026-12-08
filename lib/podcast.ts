@@ -5,7 +5,7 @@ export type PodcastType = 'cafe' | 'matchday' | 'unknown';
 export type PodcastItem = { guid: string; title: string; description: string; publishedAt: Date | null; imageUrl: string | null; url: string; spotifyUrl: string | null; type: PodcastType };
 export type IlvyEpisode = { id: string; title: string; publishedAt: Date; spotifyUrl: string | null; appleUrl: string | null; complete: boolean; type: PodcastType };
 const FEED = 'https://www.omnycontent.com/d/playlist/0ca3211d-8be3-4c1c-9920-b2b5002dd803/75262cbd-76de-4ff8-9339-b50a00dfe525/be0790ce-6003-4e3f-afae-b50a00dfe52e/podcast.rss';
-const strip = (v: string) => v.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const strip = (v: string) => v.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ').replace(/&(?:amp|apos|quot|lt|gt|nbsp);/gi, entity => ({'&amp;':'&','&apos;':"'",'&quot;':'"','&lt;':'<','&gt;':'>','&nbsp;':' '}[entity.toLowerCase()] ?? entity)).replace(/\s+/g, ' ').trim();
 const tag = (x: string, n: string) => { const m = x.match(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'i')); return m ? strip(m[1]) : ''; };
 const attr = (x: string, n: string, a: string) => (x.match(new RegExp(`<${n}[^>]*\\b${a}=["']([^"']+)["']`, 'i'))?.[1] ?? '').replaceAll('&amp;', '&');
 const classify = (t: string): PodcastType => /matchday/i.test(t) ? 'matchday' : /café|cafe/i.test(t) ? 'cafe' : 'unknown';
@@ -14,7 +14,7 @@ export const parsePodcastFeed = (xml: string): PodcastItem[] => [...xml.matchAll
   return { guid: tag(x, 'guid') || attr(x, 'enclosure', 'url'), title, description: tag(x, 'description'), publishedAt: published && Number.isFinite(Date.parse(published)) ? new Date(published) : null, imageUrl: attr(x, 'itunes:image', 'href') || attr(x, 'image', 'href') || null, url: attr(x, 'enclosure', 'url') || link, spotifyUrl: null, type: classify(title) };
 }).filter(x => x.guid && x.title);
 const normalize = (v: string) => v.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const shortDescription = (value: string) => { const clean = strip(value); const cutoff = clean.search(/(?:🍻|📢|Alles van AjaxPro:|Deze podcast is een onderdeel)/u); const base = cutoff > 80 ? clean.slice(0, cutoff).trim() : clean; return base.length > 280 ? `${base.slice(0, 277).replace(/\s+\S*$/, '')}…` : base; };
+const shortDescription = (value: string) => { const clean = strip(value); const cutoff = clean.search(/(?:🍻|📢|Alles van AjaxPro:|Deze podcast is een onderdeel)/u); const base = cutoff > 80 ? clean.slice(0, cutoff).trim() : clean; return base.length > 180 ? `${base.slice(0, 177).replace(/\s+\S*$/, '')}…` : base; };
 // Retained for existing local test tooling; ILVY is the production link source.
 let tokenCache: { value: string; expires: number } | null = null;
 export const spotifyEpisode = async (item: PodcastItem) => {
@@ -66,8 +66,8 @@ export const fetchIlvyEpisodes = async (fetchJson: (url: string) => Promise<unkn
   return parseIlvyResponse(await fetchJson(url.toString()));
 };
 const makeEmbed = (i: IlvyEpisode, metadata: PodcastItem | undefined): DiscordEmbed => ({
-  title: `Nieuwe aflevering · AjaxPro ${i.type === 'matchday' ? 'Matchday' : 'Café'}`,
-  description: [i.title, metadata?.description ? shortDescription(metadata.description) : '', `[Luister op Spotify](${i.spotifyUrl}) · [Luister via Apple Podcasts](${i.appleUrl})`].filter(Boolean).join('\n\n'),
+  title: `AjaxPro ${i.type === 'matchday' ? 'Matchday' : 'Café'}`,
+  description: [metadata?.description ? shortDescription(metadata.description) : '', i.spotifyUrl ? `[Luister op Spotify](${i.spotifyUrl})` : '', i.appleUrl ? `[Luister via Apple Podcasts](${i.appleUrl})` : ''].filter(Boolean).join('\n\n'),
   url: i.spotifyUrl ?? undefined, color: 0xA50324,
   image: metadata?.imageUrl ? { url: metadata.imageUrl } : undefined,
   footer: { text: 'AjaxPro · Nieuwe podcastaflevering' },
