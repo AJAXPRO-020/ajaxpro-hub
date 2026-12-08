@@ -54,7 +54,7 @@ test('robots disallow and more specific allow',()=>{
  assert.equal(allowedByRobots('User-agent: *\nDisallow: /*.axd','/sitemap'),true);
  assert.equal(allowedByRobots('User-agent: *\nDisallow: /*.axd','/file.axd'),false);
 });
-test('Cloudflare cron signs only the press endpoint; stale and wrong signatures fail',async()=>{
+test('Cloudflare cron signs the press and Socials endpoints; stale and wrong signatures fail',async()=>{
  const config=readFileSync(new URL('../cloudflare/press-conferences/wrangler.toml',import.meta.url),'utf8');
  const schedule=config.match(/^crons\s*=\s*(\[.*\])$/m);
  assert.ok(schedule);
@@ -62,9 +62,9 @@ test('Cloudflare cron signs only the press endpoint; stale and wrong signatures 
  const worker=(await import('../cloudflare/press-conferences/worker.mjs')).default;
  const secret='press-conference-local-test-secret-0123456789';
  const before=globalThis.fetch;
- let calls=0;
+ const calls:string[]=[];
  globalThis.fetch=async (input,init)=>{
-   calls++;
+   calls.push(String(input));
    assert.match(String(input),/^https:\/\/ajaxpro\.fans\/api\/(press-conferences\?action=check|club-tools\?view=socials-match-stats-retry)$/);
    const request=new Request(String(input),init);
    const isSocials=String(input).includes('socials-match-stats-retry');
@@ -80,7 +80,7 @@ test('Cloudflare cron signs only the press endpoint; stale and wrong signatures 
    assert.equal(verifyPressSchedulerRequest(request,Math.floor(Date.now()/1000)+301,secret),false);
    return Response.json({status:'not-due',count:0});
  };
- try { await worker.scheduled({cron:'7 * * * *'}, {PRESS_SCHEDULER_SECRET:secret}); assert.equal(calls,1); }
+ try { await worker.scheduled({cron:'7 * * * *'}, {PRESS_SCHEDULER_SECRET:secret}); assert.deepEqual(calls,['https://ajaxpro.fans/api/press-conferences?action=check','https://ajaxpro.fans/api/club-tools?view=socials-match-stats-retry']); }
  finally {globalThis.fetch=before;}
  const timestamp=String(Math.floor(Date.now()/1000));
  const wrong=createHmac('sha256','different-secret-01234567890123456789').update(`${timestamp}\nGET\n/api/press-conferences?action=check`).digest('hex');
