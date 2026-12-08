@@ -56,9 +56,9 @@ test('robots disallow and more specific allow',()=>{
 });
 test('Cloudflare cron signs only the press endpoint; stale and wrong signatures fail',async()=>{
  const config=readFileSync(new URL('../cloudflare/press-conferences/wrangler.toml',import.meta.url),'utf8');
- assert.match(config,/"7 \* \* \* \*"/);
- assert.match(config,/"0 \* \* \* \*"/);
- assert.match(config,/crons\s*=\s*\["\*\/15 \* \* \* \*"\]/);
+ const schedule=config.match(/^crons\s*=\s*(\[.*\])$/m);
+ assert.ok(schedule);
+ assert.deepEqual(JSON.parse(schedule[1]),['7 * * * *','0 * * * *','*/15 * * * *']);
  const worker=(await import('../cloudflare/press-conferences/worker.mjs')).default;
  const secret='press-conference-local-test-secret-0123456789';
  const before=globalThis.fetch;
