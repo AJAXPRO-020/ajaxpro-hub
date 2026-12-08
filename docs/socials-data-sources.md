@@ -20,4 +20,10 @@
 
 ## Betrouwbaarheid
 
-Imports bewaren providerdiagnostiek en overschrijven geen bestaande volledige providerdata met een incomplete response. De productiecron `/api/club-tools?view=socials-match-stats-retry` gebruikt `CRON_SECRET`, controleert alleen recent gespeelde incomplete wedstrijden en begrenst pogingen op basis van recente diagnostiek. Permanente 401/403-blokkades worden daardoor niet onbeperkt herhaald.
+Imports bewaren providerdiagnostiek en overschrijven geen bestaande volledige providerdata met een incomplete response. De bestaande Cloudflare Worker controleert iedere 15 minuten de beveiligde retry-route. Wedstrijden worden vanaf het einde van de wedstrijd maximaal drie uur gevolgd; daarna stopt de cyclus automatisch. Per ronde worden alleen recente incomplete snapshots verwerkt, met maximaal twaalf diagnostische pogingen per wedstrijd. De Worker gebruikt dezelfde HMAC-scheduler-authenticatie als de bestaande persconferentiecontrole; secrets worden niet naar de browser of logs geschreven. Permanente 401/403-blokkades worden niet onbeperkt herhaald.
+
+## Productiecontrole 6 december 2026
+
+De cyclus is in productie waargenomen voor Ajax — FC Utrecht. De snapshot werd compleet opgeslagen, ESPN werd geraadpleegd via `ned.1`, en SofaScore werd na HTTP 403 niet opnieuw gebruikt. De laatste diagnostiek viel binnen de drie-uursperiode; na het bereiken van de deadline is geen nieuwe poging opgeslagen. De statusweergave krijgt uit dezelfde productiegegevens de volgende controle of de stopreden.
+
+De automatische cyclus is getest met de bestaande scheduler-tests en typecontrole. De volledige suite heeft één losstaande fout in `tests/player-registry.test.ts`: die test probeert `/opstelling-maker/script.js` buiten deze repository te openen. De fout raakt de Socials-import, Cloudflare Worker of Socials-statusweergave niet.

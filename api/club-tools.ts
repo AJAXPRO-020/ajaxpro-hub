@@ -22,6 +22,7 @@ import { GET as playerRegistryGET, POST as playerRegistryPOST } from "../api-imp
 import { loadSocialsV2Settings, saveSocialsV2Settings } from "../lib/socials-v2-settings";
 import { GET as podcastGET, POST as podcastPOST } from "../lib/podcast-http";
 import { runPodcastCheck } from "../lib/podcast";
+import { verifySocialsSchedulerRequest } from "../lib/press-scheduler-auth";
 
 const MAX_SOCIALS_FUNCTION_UPLOAD = 3.5 * 1024 * 1024;
 
@@ -41,7 +42,7 @@ async function get(request:Request){
   if(view==="press-conferences")return pressGET(request);
   if(view==="podcast")return podcastGET(request);
   if(view==="socials-match-stats-retry"){
-    if(request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`)return new Response("Unauthorized",{status:401});
+    if(request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`&&!verifySocialsSchedulerRequest(request))return new Response("Unauthorized",{status:401});
     return json(await runSocialsRetry());
   }
   if(view==="ajax-vandaag"||view==="ajax-vandaag-media"){
@@ -78,7 +79,7 @@ async function get(request:Request){
     const allowed=await getSessionWithPermission(request,permissions.toolsSocials);
     if(!allowed)return json({error:"forbidden"},403);
     const fixtureKey=new URL(request.url).searchParams.get("fixture")??"";
-    try{const snapshot=await loadSocialsMatchStatsSnapshot(fixtureKey),providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);if(!snapshot)return json({error:"Nog geen stats opgeslagen."},404);const api=snapshot.fotmobApi,providerSource=(api as any)?.source,fotmobState=api?(api.shots.length>0&&api.events.length>0&&Boolean(api.lineups)?"stored":"partial"):"missing",espnRecord:any=providerSnapshots.espn,espnState=!espnRecord?"not_requested":espnRecord.status==="failed"?"unavailable":Array.isArray(espnRecord.usedFields)&&espnRecord.usedFields.length?"partial":"success_no_additions";return json({...snapshot,providerSnapshots,providerDiagnostics,providerStatuses:{fotmob:fotmobState,sofascore:providerSnapshots.sofascore?"stored":"missing",espn:espnState},providerDetails:{fotmob:fotmobState==="partial"?"Gedeeltelijk: opstellingen, gebeurtenissen en spelersdata; geen bruikbare shotcoördinaten.":"Volledig opgeslagen voor de beschikbare FotMob-velden.",sofascore:providerSnapshots.sofascore?"Aanvullende data opgeslagen.":"Geen data opgeslagen.",espn:espnState==="partial"?`Opgehaald; aangevuld: ${espnRecord.usedFields.join(", ")}.`:espnState==="success_no_additions"?"Opgehaald; geen aanvullende vergelijkbare gegevens beschikbaar.":espnState==="unavailable"?"Ophalen mislukt.":"Niet aangeroepen."}});}
+    try{const snapshot=await loadSocialsMatchStatsSnapshot(fixtureKey),providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);if(!snapshot)return json({error:"Nog geen stats opgeslagen."},404);const api=snapshot.fotmobApi,providerSource=(api as any)?.source,fotmobState=api?(api.shots.length>0&&api.events.length>0&&Boolean(api.lineups)?"stored":"partial"):"missing",espnRecord:any=providerSnapshots.espn,espnState=!espnRecord?"not_requested":espnRecord.status==="failed"?"unavailable":Array.isArray(espnRecord.usedFields)&&espnRecord.usedFields.length?"partial":"success_no_additions",fixture=(await loadSocialMatchdayFixtures()).find(item=>item.fixture_key===fixtureKey),kickoff=fixture?new Date(fixture.kickoff_at).getTime():0,last=providerDiagnostics[0]?.created_at?new Date(providerDiagnostics[0].created_at).getTime():0,deadline=kickoff?kickoff+3*60*60*1000:0,active=Boolean(kickoff&&Date.now()<deadline&&(fotmobState!=="stored"||espnState==="not_requested")),nextAt=active?new Date(Math.max(Date.now(),last)+15*60*1000).toISOString():null;return json({...snapshot,providerSnapshots,providerDiagnostics,autoRetry:{active,nextAt,stopsAt:deadline?new Date(deadline).toISOString():null,reason:active?null:deadline&&Date.now()>=deadline?"Automatische controles gestopt na drie uur.":"Alle beschikbare gegevens zijn verwerkt."},providerStatuses:{fotmob:fotmobState,sofascore:providerSnapshots.sofascore?"stored":"missing",espn:espnState},providerDetails:{fotmob:fotmobState==="partial"?"Gedeeltelijk: opstellingen, gebeurtenissen en spelersdata; geen bruikbare shotcoördinaten.":"Volledig opgeslagen voor de beschikbare FotMob-velden.",sofascore:providerSnapshots.sofascore?"Aanvullende data opgeslagen.":"Geen data opgeslagen.",espn:espnState==="partial"?`Opgehaald; aangevuld: ${espnRecord.usedFields.join(", ")}.`:espnState==="success_no_additions"?"Opgehaald; geen aanvullende vergelijkbare gegevens beschikbaar.":espnState==="unavailable"?"Ophalen mislukt.":"Niet aangeroepen."}});}
     catch(error){
       if(error instanceof SocialsMatchStatsError)return json({error:error.message},error.status);
       console.error("Unable to load normalized Socials match statistics",error);
@@ -204,7 +205,9 @@ export async function POST(request:Request){
     }catch(error){sofaScoreError=error instanceof SofaScoreError?error.message:"SofaScore-import mislukt.";console.warn("SofaScore enrichment unavailable",error instanceof Error?error.name:"unknown")}
     await saveProviderDiagnostics(fixtureKey,diagnostics);
     const providerSnapshots=await loadProviderSnapshots(fixtureKey),providerDiagnostics=await loadProviderDiagnostics(fixtureKey);
-    return json({...stored,providerSnapshots,providerDiagnostics,providerWarnings:sofaScoreError?[sofaScoreError]:[],providerStatuses:{fotmob:fotmobStatus,sofascore:sofaScoreError?(providerSnapshots.sofascore?"stored":"unavailable"):"success"}});
+    const espnRecord:any=providerSnapshots.espn;
+    const espnStatus=!espnRecord?"not_requested":espnRecord.status==="failed"?"unavailable":Array.isArray(espnRecord.usedFields)&&espnRecord.usedFields.length?"partial":"success_no_additions";
+    return json({...stored,providerSnapshots,providerDiagnostics,providerWarnings:sofaScoreError?[sofaScoreError]:[],providerStatuses:{fotmob:fotmobStatus,sofascore:sofaScoreError?(providerSnapshots.sofascore?"stored":"unavailable"):"success",espn:espnStatus},providerDetails:{espn:espnStatus==="partial"?`Opgehaald; aangevuld: ${espnRecord.usedFields.join(", ")}.`:espnStatus==="success_no_additions"?"Opgehaald; geen aanvullende vergelijkbare gegevens beschikbaar.":espnStatus==="unavailable"?"Ophalen mislukt.":"Niet aangeroepen."}});
   }
   catch(error){
     if(error instanceof SocialsMatchStatsError)return json({error:error.message},error.status);
