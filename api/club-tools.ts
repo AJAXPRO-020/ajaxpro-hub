@@ -20,6 +20,8 @@ import { publishDiscord } from "../lib/discord-publisher";
 import { videoService } from "../lib/socials-video";
 import { GET as playerRegistryGET, POST as playerRegistryPOST } from "../api-impl/player-registry-manage";
 import { loadSocialsV2Settings, saveSocialsV2Settings } from "../lib/socials-v2-settings";
+import { GET as podcastGET, POST as podcastPOST } from "../lib/podcast-http";
+import { runPodcastCheck } from "../lib/podcast";
 import { verifySocialsSchedulerRequest } from "../lib/press-scheduler-auth";
 
 const MAX_SOCIALS_FUNCTION_UPLOAD = 3.5 * 1024 * 1024;
@@ -27,12 +29,18 @@ const MAX_SOCIALS_FUNCTION_UPLOAD = 3.5 * 1024 * 1024;
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=UTF-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 async function get(request:Request){
   const view=new URL(request.url).searchParams.get("view") ?? (new URL(request.url).pathname==='/club/tools/player-registry'?'player-registry':null);
+  if(view==="podcast-monitor"){
+    const secret=process.env.PODCAST_SCHEDULER_SECRET?.trim();
+    if(!secret||request.headers.get('authorization')!==`Bearer ${secret}`)return json({error:'Unauthorized'},401);
+    const result=await runPodcastCheck();return json(result,result.status==='error'?503:200);
+  }
   if(view==="content-hub"||view==="content-hub-upload-session"||view==="content-hub-download"||view==="content-hub-preview"){
     const session=await getSessionWithPermission(request,permissions.toolsSocials);
     if(!session)return redirect("/api/auth/discord-login?returnTo=/club/tools/content-hub");
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressGET(request);
+  if(view==="podcast")return podcastGET(request);
   if(view==="socials-match-stats-retry"){
     if(request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`&&!verifySocialsSchedulerRequest(request))return new Response("Unauthorized",{status:401});
     return json(await runSocialsRetry());
@@ -151,6 +159,13 @@ export async function POST(request:Request){
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressPOST(request);
+  if(view==="podcast"){
+    const session=await getSessionWithPermission(request,permissions.portalAccess);
+    if(!session)return new Response("Unauthorized",{status:401});
+    const staff=await getSessionWithPermission(request,permissions.staffAccess);
+    if(!staff)return new Response("Forbidden",{status:403});
+    return podcastPOST(request);
+  }
   const internalImport=view==="socials-match-stats-import-internal";
   if(internalImport&&request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`)return new Response("Unauthorized",{status:401});
   const session=internalImport?null:await getSessionWithPermission(request,permissions.portalAccess);
