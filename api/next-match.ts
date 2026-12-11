@@ -108,9 +108,20 @@ const syncSourceFixtures = async () => {
     const checkedAt = new Date();
     for (const fixture of fixtures) {
       const tv = findTvListing(listings, fixture);
-      await sql`INSERT INTO matchday_fixtures(fixture_key,home_team,away_team,competition,kickoff_at,tv,source_checked_at)
-        VALUES(${fixtureKey(fixture)},${fixture.home},${fixture.away},${fixture.competition},${fixture.kickoff},${tv?.alle_zenders || tv?.hoofdzender || null},${checkedAt})
-        ON CONFLICT(fixture_key) DO UPDATE SET home_team=excluded.home_team,away_team=excluded.away_team,competition=excluded.competition,kickoff_at=excluded.kickoff_at,tv=excluded.tv,source_checked_at=excluded.source_checked_at,updated_at=now()`;
+      const key = fixtureKey(fixture);
+      await sql.begin(async tx => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+        const sameKickoff = await tx`SELECT fixture_key,home_team,away_team FROM matchday_fixtures
+          WHERE kickoff_at=${fixture.kickoff}
+          ORDER BY EXISTS (SELECT 1 FROM socials_match_stats_snapshots s WHERE s.fixture_key=matchday_fixtures.fixture_key) DESC,
+            (finished_at IS NOT NULL) DESC, fixture_key ASC`;
+        const existing = sameKickoff.find(row =>
+          normalizeTeamName(row.home_team) === normalizeTeamName(fixture.home) &&
+          normalizeTeamName(row.away_team) === normalizeTeamName(fixture.away));
+        await tx`INSERT INTO matchday_fixtures(fixture_key,home_team,away_team,competition,kickoff_at,tv,source_checked_at)
+          VALUES(${existing?.fixture_key ?? key},${fixture.home},${fixture.away},${fixture.competition},${fixture.kickoff},${tv?.alle_zenders || tv?.hoofdzender || null},${checkedAt})
+          ON CONFLICT(fixture_key) DO UPDATE SET home_team=excluded.home_team,away_team=excluded.away_team,competition=excluded.competition,kickoff_at=excluded.kickoff_at,tv=excluded.tv,source_checked_at=excluded.source_checked_at,updated_at=now()`;
+      });
     }
     return true;
   } catch (error) {

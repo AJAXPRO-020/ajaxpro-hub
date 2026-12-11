@@ -50,16 +50,18 @@ export const loadProviderSnapshots=async(fixtureKey:string):Promise<ProviderSnap
 };
 
 export const saveSocialsMatchStatsSnapshot=async(snapshot:SocialsMatchStatsSnapshot)=>{
-  if(snapshot.match.fotmobId===null)throw new Error("FotMob-wedstrijd-ID ontbreekt.");
+  if(snapshot.match.fotmobId===null && snapshot.fotmobApi?.source!=="espn")throw new Error("FotMob-wedstrijd-ID ontbreekt.");
   const {fixtureKey,...normalized}=snapshot,sql=db();
   await sql.begin(async tx=>{
     const [fixture]=await tx`SELECT fixture_key,home_team,away_team,kickoff_at FROM matchday_fixtures WHERE fixture_key=${fixtureKey} FOR UPDATE`;
     if(!fixture)throw new Error("De geselecteerde wedstrijd bestaat niet meer.");
     const [existing]=await tx`SELECT snapshot FROM socials_match_stats_snapshots WHERE fixture_key=${fixtureKey} FOR UPDATE`;
     const existingSnapshot=existing?asSnapshot(fixtureKey,existing.snapshot):null;
-    const preservedFotMobApi=normalized.fotmobApi??existingSnapshot?.fotmobApi;
+    if (normalized.match.fotmobId === null && existingSnapshot && existingSnapshot.match.fotmobId !== null) return;
+    const existingFotMobApi = existingSnapshot?.fotmobApi?.source === "fotmob-api" ? existingSnapshot.fotmobApi : undefined;
+    const preservedFotMobApi=normalized.fotmobApi??existingFotMobApi;
     const incomingIsIncomplete=!normalized.fotmobApi;
-    const existingIsComplete=Boolean(existingSnapshot?.fotmobApi?.lineups&&Array.isArray(existingSnapshot.fotmobApi.events)&&Array.isArray(existingSnapshot.fotmobApi.shots));
+    const existingIsComplete=Boolean(existingFotMobApi?.lineups&&Array.isArray(existingFotMobApi.events)&&Array.isArray(existingFotMobApi.shots));
     const snapshotToSave=incomingIsIncomplete&&existingIsComplete&&existingSnapshot
       ? existingSnapshot
       : preservedFotMobApi?{...normalized,fotmobApi:preservedFotMobApi}:normalized;

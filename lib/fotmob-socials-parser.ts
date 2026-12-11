@@ -33,7 +33,7 @@ export type FotMobMatchEvent = {
 };
 
 export type FotMobApiData = {
-  source: "fotmob-api"; matchId: number; fetchedAt: string;
+  source: "fotmob-api" | "espn"; matchId: number; fetchedAt: string;
   events: FotMobMatchEvent[]; shots: FotMobShot[]; lineups: any;
   formations: { home: string | null; away: string | null };
   teamStatsByPeriod: any;

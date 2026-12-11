@@ -1,3 +1,4 @@
+import { normalizedClubTokens } from "./team-name-match";
 const partsInAmsterdam = (date: Date) => Object.fromEntries(
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Amsterdam",
@@ -38,7 +39,7 @@ export const countdownParts = (kickoff: Date | string, now = new Date()) => {
   };
 };
 
-export const normalizeTeamName = (value: string) => value
+export const normalizeTeamName = (value: string) => normalizedClubTokens(value).join(" ")
   .normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "")
   .toLowerCase()
