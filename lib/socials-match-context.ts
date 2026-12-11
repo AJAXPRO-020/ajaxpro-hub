@@ -1,3 +1,4 @@
+import { normalizeTeamName } from "./matchday-live";
 import { db } from "./motm-db";
 
 export type SocialMatchdayFixture = {
@@ -32,11 +33,21 @@ export const withSocialClubLogos = async (fixtures: SocialMatchdayFixture[], res
   })));
 };
 
+export const socialFixtureIdentity = (fixture: Pick<SocialMatchdayFixture, "kickoff_at" | "home_team" | "away_team">) =>
+  JSON.stringify([new Date(fixture.kickoff_at).getTime(), normalizeTeamName(fixture.home_team), normalizeTeamName(fixture.away_team)]);
+
 export const loadSocialMatchdayFixtures = async (): Promise<SocialMatchdayFixture[]> => {
   const rows = await db()`SELECT fixture_key,home_team,away_team,competition,kickoff_at,provider_status,goals_home,goals_away,finished_at
     FROM matchday_fixtures
     WHERE kickoff_at > now() - interval '14 days'
       AND kickoff_at < now() + interval '14 days'
-    ORDER BY kickoff_at ASC`;
-  return withSocialClubLogos(rows as unknown as SocialMatchdayFixture[]);
+    ORDER BY kickoff_at ASC,
+      EXISTS (SELECT 1 FROM socials_match_stats_snapshots s WHERE s.fixture_key=matchday_fixtures.fixture_key) DESC,
+      (finished_at IS NOT NULL) DESC, fixture_key ASC`;
+  const fixtures = new Map<string, SocialMatchdayFixture>();
+  for (const fixture of rows as unknown as SocialMatchdayFixture[]) {
+    const identity = socialFixtureIdentity(fixture);
+    if (!fixtures.has(identity)) fixtures.set(identity, fixture);
+  }
+  return withSocialClubLogos([...fixtures.values()]);
 };

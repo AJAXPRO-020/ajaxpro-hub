@@ -13,9 +13,14 @@ export default {
       if (!response.ok) throw new Error(`AjaxPro scheduler HTTP ${response.status}`);
       return response.json();
     };
-    const result = await call(endpoint, 'GET\n/api/press-conferences?action=check');
-    if (result.status === 'error') throw new Error('AjaxPro monitor reported a storage error');
-    await call(socialsEndpoint, 'GET\n/api/club-tools?view=socials-match-stats-retry');
+    const results = await Promise.allSettled([
+      call(endpoint, 'GET\n/api/press-conferences?action=check').then(result => {
+        if (result.status === 'error') throw new Error('AjaxPro monitor reported a storage error');
+      }),
+      call(socialsEndpoint, 'GET\n/api/club-tools?view=socials-match-stats-retry'),
+    ]);
+    const failures = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+    if (failures.length) throw new AggregateError(failures, 'AjaxPro scheduled checks failed');
   },
   fetch() { return new Response('Not found', { status: 404 }); },
 };

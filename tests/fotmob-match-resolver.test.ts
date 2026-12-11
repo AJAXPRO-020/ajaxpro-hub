@@ -56,3 +56,14 @@ test("geeft een duidelijke foutmelding bij meerdere exacte kandidaten", async ()
       error.code === "AMBIGUOUS" && /Meerdere mogelijke/.test(error.message),
   );
 });
+
+test("koppelt beide ingevoerde STVV-namen aan St.Truiden bij FotMob", async () => {
+  const match = { ...fortunaAjax, home: { id: 10000, name: "St.Truiden" } };
+  for (const homeTeam of ["STVV", "Sint Truidense V.V."]) {
+    const result = await resolveFotMobMatch(
+      { date: "2026-09-12", homeTeam, awayTeam: "Ajax" },
+      { fetcher: fetcherFor([match]) },
+    );
+    assert.equal(result?.fotmobId, match.id);
+  }
+});

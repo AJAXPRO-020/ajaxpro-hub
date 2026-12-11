@@ -1,3 +1,4 @@
+import { safeErrorMessage, type ProviderDiagnostic } from "./provider-diagnostics";
 import { FOTMOB_AJAX_TEAM_ID } from "./fotmob-socials-parser";
 import { teamNamesMatch } from "./team-name-match";
 
@@ -16,7 +17,7 @@ export type ResolvedFotMobMatch = {
 };
 
 type JsonObject = Record<string, unknown>;
-type ResolverOptions = { fetcher?: typeof fetch };
+type ResolverOptions = { fetcher?: typeof fetch; onDiagnostic?: (diagnostic: ProviderDiagnostic) => void };
 
 export class FotMobMatchResolverError extends Error {
   constructor(message: string, readonly code: "INVALID_INPUT" | "INVALID_RESPONSE" | "AMBIGUOUS") {
@@ -98,20 +99,39 @@ export const resolveFotMobMatch = async (
   const ajaxIsAway = normalizedTeamName(input.awayTeam) === "ajax";
   if (ajaxIsHome === ajaxIsAway) return null;
 
-  const response = await (options.fetcher ?? fetch)(FOTMOB_AJAX_OVERVIEW_URL, {
-    headers: { accept: "text/html,application/xhtml+xml" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) {
-    throw new FotMobMatchResolverError(`FotMob antwoordde met HTTP ${response.status}.`, "INVALID_RESPONSE");
+  let httpStatus: number | null = null;
+  let outcome: ProviderDiagnostic["outcome"] = "error";
+  let errorMessage: string | null = null;
+  const started = Date.now();
+  let matches: JsonObject[];
+  try {
+    const response = await (options.fetcher ?? fetch)(FOTMOB_AJAX_OVERVIEW_URL, {
+      headers: { accept: "text/html,application/xhtml+xml" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(15_000),
+    });
+    httpStatus = response.status;
+    if (!response.ok) {
+      outcome = [401, 403].includes(response.status) ? "blocked" : "http_error";
+      throw new FotMobMatchResolverError(`FotMob antwoordde met HTTP ${response.status}.`, "INVALID_RESPONSE");
+    }
+    outcome = "parser_error";
+    matches = fixturesFromPage(await response.text()).filter(fixture =>
+      fixtureDate(fixture) === input.date &&
+      teamMatches(fixture.home, input.homeTeam, ajaxIsHome) &&
+      teamMatches(fixture.away, input.awayTeam, ajaxIsAway),
+    );
+    outcome = matches.length === 0 ? "not_found" : matches.length === 1 ? "success" : "parser_error";
+  } catch (error) {
+    errorMessage = safeErrorMessage(error);
+    if (error instanceof Error && error.name === "TimeoutError") outcome = "timeout";
+    throw error;
+  } finally {
+    options.onDiagnostic?.({
+      provider: "fotmob", endpoint: FOTMOB_AJAX_OVERVIEW_URL, httpStatus, outcome, errorMessage,
+      durationMs: Date.now() - started, responseSummary: {}
+    });
   }
-
-  const matches = fixturesFromPage(await response.text()).filter(fixture =>
-    fixtureDate(fixture) === input.date &&
-    teamMatches(fixture.home, input.homeTeam, ajaxIsHome) &&
-    teamMatches(fixture.away, input.awayTeam, ajaxIsAway),
-  );
   if (matches.length === 0) return null;
   if (matches.length > 1) {
     throw new FotMobMatchResolverError("Meerdere mogelijke FotMob-wedstrijden gevonden voor deze context.", "AMBIGUOUS");

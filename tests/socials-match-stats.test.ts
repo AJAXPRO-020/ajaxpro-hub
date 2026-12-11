@@ -79,7 +79,7 @@ test("statusoverzicht en kaartbeschikbaarheid blijven provider-onafhankelijk",()
   const main=readFileSync(new URL("../socials/main.mjs",import.meta.url),"utf8");
   assert.match(api,/providerStatuses/);
   assert.match(api,/FotMob import unavailable; using stored snapshot/);
-  assert.match(api,/if\(!stored\)throw error/);
+  assert.match(api,/await saveEspnFallback\(fixture, stored\);[\s\S]*?if \(!stored\) \{[\s\S]*?throw importError/);
   assert.match(api,/sofaScoreError\?\(providerSnapshots\.sofascore\?"stored":"unavailable"\):"success"/);
   assert.match(main,/Actueel opgehaald/);
   assert.match(main,/Eerder opgeslagen data beschikbaar/);

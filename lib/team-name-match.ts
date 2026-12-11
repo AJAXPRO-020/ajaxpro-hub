@@ -1,4 +1,4 @@
-export const normalizedClubTokens = (value: string) => value
+const clubTokens = (value: string) => value
   .normalize("NFKD")
   .replace(/[\u0300-\u036f]/g, "")
   .toLocaleLowerCase("en-US")
@@ -6,6 +6,11 @@ export const normalizedClubTokens = (value: string) => value
   .trim()
   .split(/\s+/)
   .filter(Boolean);
+
+export const normalizedClubTokens = (value: string) => {
+  const tokens = clubTokens(value);
+  return /^(stvv|sttruiden|sinttruidense(vv)?|sinttruiden)$/.test(tokens.join("")) ? ["stvv"] : tokens;
+};
 
 export const teamNamesMatch = (left: string, right: string) => {
   const a = normalizedClubTokens(left);

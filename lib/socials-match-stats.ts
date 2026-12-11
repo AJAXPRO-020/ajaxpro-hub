@@ -47,7 +47,7 @@ export const loadSocialsMatchStats = async (
       date: kickoff.toISOString().slice(0, 10),
       homeTeam: fixture.home_team,
       awayTeam: fixture.away_team,
-    });
+    }, { onDiagnostic: options.onDiagnostic });
     if (!resolved) throw new SocialsMatchStatsError("Wedstrijd niet gevonden.", 404);
     const parsed = await (options.parser ?? fetchFotMobAjaxMatch)(resolved.url, { onDiagnostic: options.onDiagnostic });
     if (!hasUsableMatchStats(parsed)) {
