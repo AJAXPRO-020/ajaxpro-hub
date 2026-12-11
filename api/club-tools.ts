@@ -23,6 +23,9 @@ import { GET as playerRegistryGET, POST as playerRegistryPOST } from "../api-imp
 import { loadSocialsV2Settings, saveSocialsV2Settings } from "../lib/socials-v2-settings";
 import { verifySocialsSchedulerRequest } from "../lib/press-scheduler-auth";
 
+import { GET as podcastGET, POST as podcastPOST } from "../lib/podcast-http";
+import { runPodcastCheck } from "../lib/podcast";
+
 const MAX_SOCIALS_FUNCTION_UPLOAD = 3.5 * 1024 * 1024;
 
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=UTF-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
@@ -34,6 +37,12 @@ async function get(request:Request){
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressGET(request);
+  if(view==="podcast")return podcastGET(request);
+  if(view==="podcast-monitor"){
+    const secret=process.env.PODCAST_SCHEDULER_SECRET?.trim();
+    if(!secret||request.headers.get('authorization')!==`Bearer ${secret}`)return json({error:'Unauthorized'},401);
+    const result=await runPodcastCheck();return json(result,result.status==='error'?503:200);
+  }
   if(view==="socials-match-stats-retry"){
     if(request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`&&!verifySocialsSchedulerRequest(request))return new Response("Unauthorized",{status:401});
     return json(await runSocialsRetry());
@@ -152,6 +161,7 @@ export async function POST(request:Request){
     return contentHubPost(request,session);
   }
   if(view==="press-conferences")return pressPOST(request);
+  if(view==="podcast")return podcastPOST(request);
   const internalImport=view==="socials-match-stats-import-internal";
   if(internalImport&&request.headers.get("authorization")!==`Bearer ${process.env.CRON_SECRET?.trim()||""}`)return new Response("Unauthorized",{status:401});
   const session=internalImport?null:await getSessionWithPermission(request,permissions.portalAccess);
